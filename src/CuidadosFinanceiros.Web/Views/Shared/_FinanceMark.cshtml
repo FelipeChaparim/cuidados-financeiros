@@ -1,0 +1,5 @@
+@model FinanceMark
+<span class="metric-icon catalog-mark mark-@Model.Color.ToString().ToLowerInvariant()">
+    <partial name="_Icon" model="FinanceUi.Icon(Model.Icon)" />
+    <span class="visually-hidden">@FinanceUi.Label(Model.Color), @FinanceUi.Label(Model.Icon)</span>
+</span>

@@ -1,0 +1,16 @@
+@model ReportPager
+@{
+    var current = Model.Installments ? Model.Report.InstallmentPage : Model.Report.Page;
+    var total = Model.Installments ? Model.Report.Data.Installments.Count : Model.Report.Data.Facts.Count;
+    var pages = (total + ReportPage.PageSize - 1) / ReportPage.PageSize;
+    string Link(int page) => Model.Report.Url(Url, "Index", Model.Installments ? Model.Report.Page : page,
+        Model.Installments ? page : Model.Report.InstallmentPage) + "#" + Model.Anchor;
+}
+@if (pages > 1)
+{
+    <nav class="catalog-actions" aria-label="Páginas de @Model.Anchor">
+        @if (current > 1) { <a class="ui-button ui-button-quiet" href="@Link(current - 1)" rel="prev">Anterior</a> }
+        <span>Página @current de @pages</span>
+        @if (current < pages) { <a class="ui-button ui-button-quiet" href="@Link(current + 1)" rel="next">Próxima</a> }
+    </nav>
+}

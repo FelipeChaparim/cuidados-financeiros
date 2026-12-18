@@ -1,0 +1,37 @@
+@model AdjustmentPage
+@{
+    Layout = "_WorkspaceLayout";
+    ViewData["Title"] = "Registrar ajuste";
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Accounts);
+    var id = Model.Details.Account.Id;
+}
+<header class="page-intro"><div><h1>Registrar ajuste</h1><p>@Model.Details.Account.Name · Saldo atual @FinanceUi.Currency(Model.Details.Account.Balance)</p></div></header>
+<section class="panel settings-panel catalog-form">
+    <form asp-action="Adjust" asp-route-spaceId="@Model.Context.Id" asp-route-id="@id" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+        <input asp-for="Form.RequestKey" type="hidden" />
+        <div class="form-pair">
+            <div>
+                <label asp-for="Form.Difference" class="form-label"></label>
+                <input asp-for="Form.Difference" class="form-control" maxlength="30" placeholder="Ex. −25,00" aria-describedby="difference-note" required />
+                <span id="difference-note" class="form-text">Use um valor positivo para aumentar o saldo ou um sinal de menos para reduzir.</span>
+                <span asp-validation-for="Form.Difference" class="text-danger d-block"></span>
+            </div>
+            <div>
+                <label asp-for="Form.Date" class="form-label"></label>
+                <input asp-for="Form.Date" type="date" asp-format="{0:yyyy-MM-dd}" class="form-control"
+                       min="@Model.Details.Opening.Date.ToString("yyyy-MM-dd")" max="@Model.Today.ToString("yyyy-MM-dd")" required />
+                <span asp-validation-for="Form.Date" class="text-danger"></span>
+            </div>
+        </div>
+        <div>
+            <label asp-for="Form.Reason" class="form-label"></label>
+            <textarea asp-for="Form.Reason" class="form-control" rows="3" maxlength="250" required></textarea>
+            <span asp-validation-for="Form.Reason" class="text-danger"></span>
+        </div>
+        <div class="catalog-actions">
+            <a class="ui-button ui-button-quiet" asp-action="Details" asp-route-spaceId="@Model.Context.Id" asp-route-id="@id">Cancelar</a>
+            <button class="ui-button ui-button-primary" type="submit">Registrar ajuste</button>
+        </div>
+    </form>
+</section>

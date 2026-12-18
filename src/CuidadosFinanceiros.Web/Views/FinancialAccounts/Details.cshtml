@@ -1,0 +1,62 @@
+@model AccountPage
+@{
+    Layout = "_WorkspaceLayout";
+    var account = Model.Details.Account;
+    var id = account.Id;
+    var spaceId = Model.Context.Id;
+    ViewData["Title"] = account.Name;
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Accounts);
+}
+<a class="text-action catalog-back" asp-action="Index" asp-route-spaceId="@spaceId">← Todas as contas</a>
+<header class="page-intro">
+    <div>
+        <div class="catalog-identity"><partial name="_FinanceMark" model="@(new FinanceMark(account.Color, account.Icon))" /><h1>@account.Name</h1></div>
+        <p>@FinanceUi.Label(account.Kind) @(account.Institution is null ? "" : $"· {account.Institution}") @(account.Archived ? "· Arquivada" : "")</p>
+    </div>
+    @if (Model.Context.CanWrite && !account.Archived)
+    {
+        <div class="page-actions">
+            <a class="ui-button ui-button-quiet" asp-action="Edit" asp-route-spaceId="@spaceId" asp-route-id="@id">Editar</a>
+            <a class="ui-button ui-button-quiet" asp-action="ConfirmArchive" asp-route-spaceId="@spaceId" asp-route-id="@id">Arquivar</a>
+            <a class="ui-button ui-button-primary" asp-action="Adjust" asp-route-spaceId="@spaceId" asp-route-id="@id">Registrar ajuste</a>
+        </div>
+    }
+</header>
+<div class="metric-strip catalog-metrics">
+    <partial name="_MetricCard" model='@(new MetricCard("Saldo atual", FinanceUi.Currency(account.Balance), "Soma dos movimentos realizados", "wallet"))' />
+    <partial name="_MetricCard" model='@(new MetricCard("Saldo inicial", FinanceUi.Currency(Model.Details.Opening.Amount),
+        $"Abertura em {Model.Details.Opening.Date:dd/MM/yyyy}", "incoming"))' />
+    @if (account.Reserved > 0)
+    {
+        <partial name="_MetricCard" model='@(new MetricCard("Saldo livre", FinanceUi.Currency(account.Available),
+            $"{FinanceUi.Currency(account.Reserved)} reservados para metas", "target"))' />
+    }
+</div>
+<section class="panel movement-panel" aria-labelledby="history-title">
+    <header class="panel-heading"><h2 id="history-title">Histórico de movimentações</h2></header>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Histórico de movimentações da conta">
+        <table class="data-table catalog-table history-table">
+            <thead><tr><th scope="col">Data efetiva</th><th scope="col">Movimento</th><th scope="col">Justificativa</th><th scope="col" class="value-column">Valor</th></tr></thead>
+            <tbody>
+                @foreach (var row in Model.Details.History)
+                {
+                    <tr>
+                        <td><time datetime="@row.Date.ToString("yyyy-MM-dd")">@row.Date.ToString("dd/MM/yyyy")</time></td>
+                        <th scope="row">
+                            @if (row.Kind == CashOperationKind.Opening) { @row.Description }
+                            else { <a asp-controller="Movements" asp-action="Details" asp-route-spaceId="@spaceId" asp-route-id="@row.OperationId">@row.Description</a> }
+                        </th>
+                        <td class="catalog-reason">@(row.Reason ?? "—")</td>
+                        <td class="financial-value value-column @FinanceUi.BalanceTone(row.Amount)">@FinanceUi.Currency(row.Amount)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (Model.Details.HistoryCount > AccountCatalog.PageSize)
+    {
+        var pages = new PageNavigation("Páginas do histórico", "movimentos", Model.Details.Page, AccountCatalog.PageSize,
+            Model.Details.HistoryCount, page => Url.Action("Details", new { spaceId, id, pagina = page }));
+        <partial name="_Pagination" model="pages" />
+    }
+</section>

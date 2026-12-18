@@ -1,0 +1,30 @@
+@model GoalEditor
+@{
+    Layout = "_WorkspaceLayout";
+    var title = Model.Id is null ? "Nova meta" : "Editar meta";
+    var submit = Model.Id is null ? "GoalCreate" : "GoalUpdate";
+    var back = Model.Id is null ? "Index" : "Details";
+    ViewData["Title"] = title;
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Goals);
+}
+<header class="page-intro"><div><h1>@title</h1></div></header>
+<section class="panel settings-panel catalog-form">
+    <form class="form-stack" asp-route="@submit" asp-route-spaceId="@Model.Context.Id" asp-route-id="@Model.Id" method="post">
+        <partial name="_ValidationErrors" />
+        <input asp-for="Form.Version" type="hidden" /><input asp-for="Form.RequestKey" type="hidden" />
+        <div><label asp-for="Form.Name" class="form-label"></label><input asp-for="Form.Name" class="form-control" required /></div>
+        <div><label asp-for="Form.Description" class="form-label"></label><textarea asp-for="Form.Description" class="form-control" rows="3"></textarea></div>
+        <div class="form-pair">
+            <div><label asp-for="Form.Amount" class="form-label"></label>
+                <input asp-for="Form.Amount" class="form-control" inputmode="decimal" maxlength="30" required /></div>
+            <div><label asp-for="Form.Deadline" class="form-label"></label>
+                <input asp-for="Form.Deadline" class="form-control" asp-format="{0:yyyy-MM-dd}" type="date" /></div>
+            <div><label asp-for="Form.Priority" class="form-label"></label>
+                <select asp-for="Form.Priority" asp-items="Html.GetEnumSelectList<GoalPriority>()" class="form-select"></select></div>
+        </div>
+        <div class="catalog-actions">
+            <a class="ui-button ui-button-quiet" asp-action="@back" asp-route-spaceId="@Model.Context.Id" asp-route-id="@Model.Id">Voltar</a>
+            <button class="ui-button ui-button-primary" type="submit">Salvar meta</button>
+        </div>
+    </form>
+</section>

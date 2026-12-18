@@ -1,0 +1,88 @@
+@model DemoPage
+@{
+    var key = Model.Section.Key;
+    var items = key switch
+    {
+        "cartoes-de-credito" => DemoCatalog.Cards,
+        "orcamentos" => DemoCatalog.Budgets,
+        "metas-financeiras" => DemoCatalog.Goals,
+        _ => null
+    };
+}
+@if (key == "contas-e-carteiras")
+{
+    <div class="metric-strip">
+        @foreach (var account in DemoCatalog.Accounts)
+        {
+            <partial name="_MetricCard" model="account" />
+        }
+    </div>
+}
+else if (items is not null)
+{
+    <section class="panel category-panel">
+        <header class="panel-heading">
+            <div><h2>@(key == "cartoes-de-credito" ? "Limites dos cartões" : key == "orcamentos" ? "Limites por categoria" : "Progresso das metas")</h2></div>
+            <span class="panel-symbol"><partial name="_Icon" model="Model.Section.Icon" /></span>
+        </header>
+        <div class="progress-stack">
+            @foreach (var item in items)
+            {
+                <partial name="_Progress" model="item" />
+            }
+        </div>
+    </section>
+}
+else if (key == "calendario")
+{
+    var commitments = new (int Day, string Label, string Type)[]
+    {
+        (5, "Aluguel", "Despesa prevista"),
+        (12, "Fatura do cartão do dia a dia", "Vencimento"),
+        (20, "Internet residencial", "Despesa prevista"),
+        (27, "Salário mensal", "Receita prevista")
+    };
+    <section class="panel agenda-panel">
+        <header class="panel-heading"><div><h2>@Model.Period.Label</h2><p>Compromissos do mês</p></div></header>
+        <ul class="agenda-list">
+            @foreach (var item in commitments)
+            {
+                <li>
+                    <time datetime="@Model.Date(item.Day).ToString("yyyy-MM-dd")"><strong>@item.Day.ToString("00")</strong> @Model.Period.ShortName</time>
+                    <div><strong>@item.Label</strong><small>@item.Type</small></div>
+                </li>
+            }
+        </ul>
+    </section>
+}
+else if (key == "configuracoes")
+{
+    <partial name="_ThemePreferences" />
+}
+else
+{
+    var table = key switch
+    {
+        "recorrencias" => new SimpleTable("Séries demonstrativas", ["Descrição", "Frequência", "Tipo", "Valor"],
+        [
+            ["Salário mensal", "Mensal · dia 27", "Receita", "R$ 6.840,00"],
+            ["Internet residencial", "Mensal · dia 20", "Despesa", "R$ 119,90"],
+            ["Aluguel", "Mensal · dia 5", "Despesa", "R$ 2.600,00"]
+        ]),
+        "relatorios" => new SimpleTable("Modelos de relatório", ["Relatório", "Base", "Conteúdo"],
+        [
+            ["Fluxo de caixa", "Data de efetivação", "Entradas e saídas por conta"],
+            ["Resultado por categoria", "Competência", "Receitas e despesas por categoria"],
+            ["Posição consolidada", "Data de referência", "Saldos de contas e cartões"]
+        ]),
+        _ => new SimpleTable("Categorias demonstrativas", ["Categoria", "Subcategoria", "Tipo"],
+        [
+            ["Alimentação", "Supermercado, padaria", "Despesa"],
+            ["Moradia", "Aluguel, utilidades", "Despesa"],
+            ["Transporte", "Combustível, transporte público", "Despesa"],
+            ["Lazer", "Cinema", "Despesa"],
+            ["Receitas", "Salário, serviços", "Receita"]
+        ])
+    };
+    <partial name="_SimpleTable" model="table" />
+}

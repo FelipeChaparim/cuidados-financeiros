@@ -1,0 +1,24 @@
+@model ResetForm
+@{
+    ViewData["Title"] = "Redefinir senha";
+}
+<section class="content-panel">
+    <h1 class="h2">Redefinir senha</h1>
+    <form asp-action="Reset" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+        <input asp-for="UserId" type="hidden" />
+        <input asp-for="Code" type="hidden" />
+        <div>
+            <label asp-for="Password" class="form-label"></label>
+            <input asp-for="Password" class="form-control" autocomplete="new-password" aria-describedby="senha-instrucoes" />
+            <small id="senha-instrucoes" class="form-text">Use entre 12 e 128 caracteres.</small>
+            <span asp-validation-for="Password" class="text-danger d-block"></span>
+        </div>
+        <div>
+            <label asp-for="ConfirmPassword" class="form-label"></label>
+            <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" />
+            <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
+        </div>
+        <button type="submit" class="btn btn-primary">Redefinir senha</button>
+    </form>
+</section>

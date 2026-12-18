@@ -1,0 +1,78 @@
+@model RecurrenceEditor
+@{
+    Layout = "_WorkspaceLayout";
+    var title = Model.SeriesId is null ? "Nova recorrência" : "Editar ocorrências futuras";
+    var back = Model.SeriesId is null ? "Index" : "Details";
+    var submitRoute = Model.SeriesId is null ? "RecurrenceCreate" : "RecurrenceUpdateFuture";
+    ViewData["Title"] = title;
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Recurrences);
+}
+<header class="page-intro">
+    <div><h1>@title</h1>
+        @if (Model.Ordinal is { } ordinal) { <p>Alterações a partir da ocorrência @(ordinal + 1). As confirmações e exceções manuais são preservadas.</p> }
+    </div>
+</header>
+<section class="panel settings-panel catalog-form">
+    <form asp-route="@submitRoute" asp-route-spaceId="@Model.Context.Id" asp-route-id="@Model.SeriesId" asp-route-ordinal="@Model.Ordinal" method="post" class="form-stack">
+        <partial name="_ValidationErrors" />
+        <input asp-for="Form.RequestKey" type="hidden" /><input asp-for="Form.Version" type="hidden" />
+        @if (Model.SeriesId is null)
+        {
+            <div><label asp-for="Form.Kind" class="form-label"></label>
+                <select asp-for="Form.Kind" asp-items="Html.GetEnumSelectList<RecurrenceKind>()" class="form-select"></select></div>
+        }
+        else
+        {
+            <input asp-for="Form.Kind" type="hidden" />
+            <p>@FinanceUi.Label(Model.Form.Kind)</p>
+        }
+        <div class="form-check"><input asp-for="Form.Subscription" class="form-check-input" /><label asp-for="Form.Subscription" class="form-check-label"></label></div>
+        <div class="form-pair">
+            <div><label asp-for="Form.Description" class="form-label"></label><input asp-for="Form.Description" class="form-control" required /></div>
+            <div><label asp-for="Form.Amount" class="form-label"></label><input asp-for="Form.Amount" inputmode="decimal" maxlength="30" class="form-control" required /></div>
+        </div>
+        <div><label asp-for="Form.CategoryId" class="form-label"></label>
+            <select asp-for="Form.CategoryId" class="form-select" required>
+                <option value="">Selecione</option>
+                @foreach (var group in Model.Categories.GroupBy(c => c.Kind))
+                {
+                    <optgroup label="@FinanceUi.Label(group.Key)">
+                        @foreach (var category in group)
+                        { <option value="@category.Id">@(category.ParentName is null ? category.Name : $"{category.ParentName} / {category.Name}")</option> }
+                    </optgroup>
+                }
+            </select>
+        </div>
+        <div class="form-pair">
+            @if (Model.SeriesId is null || Model.Form.Kind != RecurrenceKind.Card)
+            {
+                <div><label asp-for="Form.AccountId" class="form-label"></label><select asp-for="Form.AccountId" class="form-select">
+                    <option value="">Selecione para receita ou despesa em conta</option>
+                    @foreach (var account in Model.Accounts) { <option value="@account.Id">@account.Name</option> }
+                </select></div>
+            }
+            @if (Model.SeriesId is null || Model.Form.Kind == RecurrenceKind.Card)
+            {
+                <div><label asp-for="Form.CardId" class="form-label"></label><select asp-for="Form.CardId" class="form-select">
+                    <option value="">Selecione para despesa em cartão</option>
+                    @foreach (var card in Model.Cards) { <option value="@card.Card.Id">@card.Card.Name</option> }
+                </select></div>
+            }
+        </div>
+        <div class="form-pair">
+            <div><label asp-for="Form.Start" class="form-label"></label><input asp-for="Form.Start" asp-format="{0:yyyy-MM-dd}" type="date" class="form-control" required /></div>
+            <div><label asp-for="Form.End" class="form-label"></label><input asp-for="Form.End" asp-format="{0:yyyy-MM-dd}" type="date" class="form-control" /></div>
+            <div><label asp-for="Form.Count" class="form-label"></label><input asp-for="Form.Count" type="number" min="1" class="form-control" />
+                @if (Model.Ordinal is not null) { <small class="form-text">Conte a partir da ocorrência selecionada, incluindo a própria.</small> }
+            </div>
+            <div><label asp-for="Form.Frequency" class="form-label"></label>
+                <select asp-for="Form.Frequency" asp-items="Html.GetEnumSelectList<RecurrenceFrequency>()" class="form-select"></select></div>
+            <div><label asp-for="Form.Interval" class="form-label"></label><input asp-for="Form.Interval" type="number" min="1" class="form-control" aria-describedby="interval-hint" />
+                <small id="interval-hint" class="form-text">Preencha ao escolher um intervalo em dias ou meses.</small></div>
+        </div>
+        <div class="catalog-actions">
+            <a asp-action="@back" asp-route-spaceId="@Model.Context.Id" asp-route-id="@Model.SeriesId" class="ui-button ui-button-quiet">Voltar</a>
+            <button type="submit" class="ui-button ui-button-primary">Salvar recorrência</button>
+        </div>
+    </form>
+</section>

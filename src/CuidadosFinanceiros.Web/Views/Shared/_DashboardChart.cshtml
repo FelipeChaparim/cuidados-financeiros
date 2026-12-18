@@ -1,0 +1,38 @@
+@using System.Text.Json
+@model DashboardChart
+
+<section class="panel chart-panel dashboard-chart" aria-labelledby="@Model.Id-titulo">
+    <header class="panel-heading"><div><h3 id="@Model.Id-titulo">@Model.Title</h3><p>@Model.Description</p></div></header>
+    @if (Model.Labels.Length == 0)
+    {
+        <p class="dashboard-empty">Nenhuma despesa líquida por categoria neste mês.</p>
+    }
+    else
+    {
+        <div class="chart-plot dashboard-plot @(Model.Horizontal ? "dashboard-plot-categories" : null)" hidden data-dashboard-chart>
+            <canvas aria-hidden="true" data-labels="@JsonSerializer.Serialize(Model.Labels)"
+                    data-series="@JsonSerializer.Serialize(Model.Series, JsonSerializerOptions.Web)"
+                    data-kind="@(Model.Line ? "line" : "bar")" data-horizontal="@(Model.Horizontal ? "true" : "false")"
+                    data-stacked="@(Model.Stacked ? "true" : "false")" data-percent="@(Model.Percent ? "true" : "false")"></canvas>
+        </div>
+        <details class="chart-data">
+            <summary>Ver dados em tabela <span class="visually-hidden"> de @Model.Title</span></summary>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Tabela de @Model.Title">
+                <table class="data-table compact-table">
+                    <thead><tr><th scope="col">Referência</th>
+                        @foreach (var series in Model.Series) { <th scope="col" class="value-column">@series.Label</th> }
+                    </tr></thead>
+                    <tbody>
+                        @for (var index = 0; index < Model.Labels.Length; index++)
+                        {
+                            <tr><th scope="row">@Model.Labels[index]</th>
+                                @foreach (var series in Model.Series)
+                                { <td class="value-column financial-value">@(Model.Percent ? PlanningUi.Percent(series.Values[index]) : FinanceUi.Currency(series.Values[index]))</td> }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    }
+</section>

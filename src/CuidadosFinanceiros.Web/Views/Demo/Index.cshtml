@@ -1,0 +1,66 @@
+@model DemoPage
+@{
+    Layout = "_WorkspaceLayout";
+    ViewData["Title"] = Model.Section.Label;
+    ViewData["Workspace"] = new WorkspaceContext(Model.Section, "Espaço demonstrativo", Period: Model.Period.Key);
+    var descriptions = Model.Section.Key switch
+    {
+        "visao-geral" => "Acompanhe seu saldo, suas entradas e suas despesas.",
+        "movimentacoes" => "Consulte as receitas e despesas do período.",
+        "contas-e-carteiras" => "Consulte o saldo por conta e carteira.",
+        "cartoes-de-credito" => "Acompanhe o uso do limite dos seus cartões.",
+        "calendario" => "Veja os compromissos agendados no mês.",
+        "recorrencias" => "Confira os lançamentos que se repetem.",
+        "orcamentos" => "Acompanhe o uso dos limites por categoria.",
+        "metas-financeiras" => "Acompanhe quanto você já reservou para cada objetivo.",
+        "relatorios" => "Veja quais análises estarão disponíveis no espaço.",
+        "categorias" => "Confira como receitas e despesas são classificadas.",
+        _ => "Personalize a aparência do seu espaço."
+    };
+    var showsMovements = Model.Section.Key is WorkspaceNavigation.Overview or "movimentacoes";
+}
+<header class="page-intro">
+    <div>
+        <h1>@Model.Section.Label</h1>
+        <p>@descriptions</p>
+    </div>
+    @if (showsMovements || Model.Section.Key == "calendario")
+    {
+        <div class="page-actions">
+            <partial name="_PeriodMenu" model="Model" />
+            @if (showsMovements)
+            {
+                <button class="ui-button ui-button-primary" type="button" data-dialog-open="new-movement"
+                        aria-controls="new-movement" aria-haspopup="dialog">
+                    <partial name="_Icon" model='"plus"' /> Novo lançamento
+                </button>
+            }
+        </div>
+    }
+</header>
+
+@if (Model.Section.Key == WorkspaceNavigation.Overview)
+{
+    <partial name="_Overview" model="Model" />
+}
+else if (Model.Section.Key == "movimentacoes")
+{
+    <partial name="_Movements" model="Model" />
+}
+else
+{
+    <partial name="_Section" model="Model" />
+}
+
+@if (showsMovements)
+{
+    <partial name="_MovementDialogs" model="Model" />
+    <div class="feedback-toast" role="status" aria-live="polite" data-demo-feedback></div>
+}
+
+@section Scripts {
+    @if (Model.Section.Key == WorkspaceNavigation.Overview)
+    {
+        <script src="~/lib/chartjs/chart.umd.min.js" asp-append-version="true" defer></script>
+    }
+}

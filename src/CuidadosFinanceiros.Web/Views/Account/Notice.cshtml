@@ -1,0 +1,12 @@
+@model Notice
+@{
+    ViewData["Title"] = Model.Title;
+}
+<section class="content-panel">
+    <h1 class="h2">@Model.Title</h1>
+    <p>@Model.Message</p>
+    @if (Model.NextAction is not null)
+    {
+        <a asp-action="@Model.NextAction">@Model.NextLabel</a>
+    }
+</section>

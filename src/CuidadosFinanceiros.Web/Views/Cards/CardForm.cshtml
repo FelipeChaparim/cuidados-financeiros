@@ -1,0 +1,33 @@
+@model CardEditor
+@{
+    Layout = "_WorkspaceLayout";
+    var title = Model.Id is null ? "Cadastrar cartão" : "Editar cartão";
+    ViewData["Title"] = title;
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Cards);
+    var spaceId = Model.Context.Id;
+    var back = Model.Id is null ? Url.Action("Index", new { spaceId }) : Url.Action("Details", new { spaceId, cardId = Model.Id });
+}
+<header class="page-intro"><div><h1>@title</h1><p>Informe o ciclo e o limite do cartão.</p></div></header>
+<section class="panel settings-panel catalog-form">
+    <form asp-action="Save" asp-route-spaceId="@spaceId" asp-route-cardId="@Model.Id" method="post" class="form-stack">
+        <partial name="_ValidationErrors" />
+        <input asp-for="Form.RequestKey" type="hidden" />
+        <div><label asp-for="Form.Name" class="form-label"></label><input asp-for="Form.Name" class="form-control" required /></div>
+        <div class="form-pair">
+            <div><label asp-for="Form.Brand" class="form-label"></label><select asp-for="Form.Brand" asp-items="Html.GetEnumSelectList<CardBrand>()" class="form-select"></select></div>
+            <div><label asp-for="Form.Limit" class="form-label"></label><input asp-for="Form.Limit" maxlength="30" class="form-control" required /></div>
+            <div><label asp-for="Form.CloseDay" class="form-label"></label><input asp-for="Form.CloseDay" min="1" max="31" class="form-control" required /></div>
+            <div><label asp-for="Form.DueDay" class="form-label"></label><input asp-for="Form.DueDay" min="1" max="31" class="form-control" required /></div>
+            <div><label asp-for="Form.Color" class="form-label"></label><select asp-for="Form.Color" asp-items="Html.GetEnumSelectList<FinanceColor>()" class="form-select"></select></div>
+            <div><label asp-for="Form.LastFour" class="form-label"></label><input asp-for="Form.LastFour" maxlength="4" inputmode="numeric" class="form-control" /></div>
+        </div>
+        <div><label asp-for="Form.DefaultAccountId" class="form-label"></label>
+            <select asp-for="Form.DefaultAccountId" class="form-select">
+                <option value="">Escolher ao registrar o pagamento</option>
+                @foreach (var account in Model.Accounts) { <option value="@account.Id">@account.Name</option> }
+            </select>
+        </div>
+        <div class="catalog-actions"><a class="ui-button ui-button-quiet" href="@back">Cancelar</a>
+            <button class="ui-button ui-button-primary" type="submit">Salvar cartão</button></div>
+    </form>
+</section>

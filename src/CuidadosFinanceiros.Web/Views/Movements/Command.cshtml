@@ -1,0 +1,44 @@
+@model MovementCommandPage
+@{
+    Layout = "_WorkspaceLayout";
+    var operation = Model.Details.Operation;
+    var title = Model.Action switch
+    {
+        "cancelar" => "Cancelar lançamento",
+        "estornar" => "Registrar estorno",
+        _ when operation.Kind == CashOperationKind.Income => "Confirmar recebimento",
+        _ when operation.Kind == CashOperationKind.Expense => "Confirmar pagamento",
+        _ => "Confirmar transferência"
+    };
+    ViewData["Title"] = title;
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Movements);
+    var spaceId = Model.Context.Id;
+}
+<header class="page-intro"><div><h1>@title</h1><p>@operation.Description</p></div></header>
+<section class="panel settings-panel catalog-form">
+    <form asp-action="Apply" asp-route-spaceId="@spaceId" asp-route-id="@operation.Id" asp-route-actionKey="@Model.Action" method="post" class="form-stack">
+        <partial name="_ValidationErrors" />
+        <input asp-for="Form.RequestKey" type="hidden" />
+        <input asp-for="Form.Version" type="hidden" />
+        @if (Model.Action == "cancelar")
+        {
+            <p>O lançamento ficará no histórico como cancelado. O saldo realizado permanece igual.</p>
+        }
+        else
+        {
+            <div class="form-pair">
+                <div><label asp-for="Form.Amount" class="form-label"></label><input asp-for="Form.Amount" class="form-control" maxlength="30" required /></div>
+                <div><label asp-for="Form.Date" class="form-label"></label><input asp-for="Form.Date" type="date" asp-format="{0:yyyy-MM-dd}" class="form-control" required /></div>
+            </div>
+        }
+        @if (Model.Action == "estornar")
+        {
+            <p>Valor ainda estornável @FinanceUi.Currency(Model.Details.Remaining). Transferências e seus encargos são estornados por inteiro.</p>
+            <div><label asp-for="Form.Reason" class="form-label"></label><textarea asp-for="Form.Reason" class="form-control" rows="3" required></textarea></div>
+        }
+        <div class="catalog-actions">
+            <a class="ui-button ui-button-quiet" asp-action="Details" asp-route-spaceId="@spaceId" asp-route-id="@operation.Id">Voltar</a>
+            <button class="ui-button @(Model.Action == "cancelar" ? "ui-button-danger" : "ui-button-primary")" type="submit">@title</button>
+        </div>
+    </form>
+</section>

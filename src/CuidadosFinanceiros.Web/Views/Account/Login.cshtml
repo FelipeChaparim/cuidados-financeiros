@@ -1,0 +1,29 @@
+@model LoginForm
+@{
+    ViewData["Title"] = "Entrar";
+}
+<section class="content-panel">
+    <h1 class="h2">Entrar</h1>
+    <form asp-action="Login" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+        <input asp-for="ReturnUrl" type="hidden" />
+        <div>
+            <label asp-for="Email" class="form-label"></label>
+            <input asp-for="Email" class="form-control" autocomplete="username" />
+            <span asp-validation-for="Email" class="text-danger"></span>
+        </div>
+        <div>
+            <label asp-for="Password" class="form-label"></label>
+            <input asp-for="Password" class="form-control" autocomplete="current-password" />
+            <span asp-validation-for="Password" class="text-danger"></span>
+        </div>
+        <button type="submit" class="btn btn-primary">Entrar</button>
+    </form>
+    @if (!AccessMode.Enabled)
+    {
+        <div class="d-flex flex-wrap gap-3 mt-3">
+            <a asp-action="Forgot">Esqueci minha senha</a>
+            <a asp-action="Resend">Reenviar confirmação</a>
+        </div>
+    }
+</section>

@@ -1,0 +1,43 @@
+@model RecurrencesPage
+@{
+    Layout = "_WorkspaceLayout";
+    ViewData["Title"] = "Recorrências";
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Recurrences);
+    var spaceId = Model.Context.Id;
+}
+<header class="page-intro">
+    <div><h1>Recorrências</h1><p>Programe receitas, despesas e assinaturas.</p></div>
+    <div class="page-actions">
+        <a class="ui-button ui-button-quiet" asp-controller="Projection" asp-action="Index" asp-route-spaceId="@spaceId">Projeção de saldo</a>
+        @if (Model.Context.CanWrite)
+        {
+            <a class="ui-button ui-button-primary" asp-route="RecurrenceNew" asp-route-spaceId="@spaceId">Nova recorrência</a>
+        }
+    </div>
+</header>
+<section class="panel movement-panel" aria-label="Séries recorrentes">
+    @if (Model.Items.Count == 0)
+    {
+        <p class="catalog-list-empty">Nenhuma série recorrente cadastrada.</p>
+    }
+    else
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Séries recorrentes">
+            <table class="data-table catalog-table">
+                <thead><tr><th scope="col">Série</th><th scope="col">Frequência</th><th scope="col">Situação</th><th scope="col" class="value-column">Valor previsto</th></tr></thead>
+                <tbody>
+                    @foreach (var item in Model.Items)
+                    {
+                        <tr>
+                            <th scope="row"><a asp-action="Details" asp-route-spaceId="@spaceId" asp-route-id="@item.Series.Id">@item.Rule.Description</a>
+                                <span class="catalog-secondary">@FinanceUi.Label(item.Series.Kind)@(item.Rule.Subscription ? " · Assinatura" : "")</span></th>
+                            <td>@FinanceUi.Label(item.Rule.Frequency)</td>
+                            <td><span class="catalog-badge">@FinanceUi.Label(item.Series.State)</span></td>
+                            <td class="value-column financial-value">@FinanceUi.Currency(item.Rule.Amount)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

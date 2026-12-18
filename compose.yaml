@@ -1,0 +1,57 @@
+name: cuidados-local
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: cf_local
+      POSTGRES_DB: cuidados
+      POSTGRES_PASSWORD: ${CF_DB_PASSWORD:?Execute ops/Local.ps1}
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "cf_local", "-d", "cuidados"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  migrate:
+    build:
+      context: .
+      target: local-migrate
+      args:
+        PRIVATE_PUBLISH: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: cf_local
+      PGDATABASE: cuidados
+      PGPASSWORD: ${CF_DB_PASSWORD:?Execute ops/Local.ps1}
+  web:
+    build:
+      context: .
+      target: web
+      args:
+        PRIVATE_PUBLISH: "false"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:7142:8443"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: https://+:8443
+      Kestrel__Certificates__Default__Path: /cert/local.pfx
+      Kestrel__Certificates__Default__Password: ${CF_CERT_PASSWORD:?Execute ops/Local.ps1}
+      ConnectionStrings__PostgreSql: "Host=db;Database=cuidados;Username=cf_local;Password=${CF_DB_PASSWORD:?Execute ops/Local.ps1};SSL Mode=Disable"
+      Email__PublicOrigin: https://localhost:7142
+      Email__From: acesso@example.test
+      Email__PickupDirectory: /data/mail
+    volumes:
+      - keys:/data/keys
+      - mail:/data/mail
+      - ./.local/compose/local.pfx:/cert/local.pfx:ro
+volumes:
+  database:
+  keys:
+  mail:

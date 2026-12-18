@@ -1,0 +1,104 @@
+@using System.Globalization
+@model BudgetsPage
+@{
+    Layout = "_WorkspaceLayout";
+    ViewData["Title"] = "Orçamentos";
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Budgets);
+    var spaceId = Model.Context.Id;
+    var month = PlanningUi.MonthInput(Model.Data.Month);
+    var culture = CultureInfo.GetCultureInfo("pt-BR");
+    var canAdd = Model.Data.Items.All(item => !item.General) ||
+        Model.Data.Categories.Any(category => !category.Archived && Model.Data.Items.All(item => item.CategoryId != category.Id));
+    var labels = Model.Data.Categories.ToDictionary(c => c.Id, c => c.Name);
+}
+<header class="page-intro">
+    <div><h1>Orçamentos</h1><p>Limites de @Model.Data.Month.ToString("MMMM 'de' yyyy", culture).</p></div>
+    <form class="dashboard-period" asp-action="Index" asp-route-spaceId="@spaceId" method="get">
+        <div><label for="budget-month" class="form-label">Mês do orçamento</label>
+            <input class="form-control" type="month" id="budget-month" name="periodo" value="@month" placeholder="AAAA-MM" required /></div>
+        <button class="ui-button ui-button-quiet" type="submit">Ver mês</button>
+    </form>
+</header>
+@if (Model.Context.CanWrite)
+{
+    <div class="page-actions planning-actions">
+        @if (canAdd)
+        {
+            <a class="ui-button ui-button-primary" asp-action="Editor" asp-route-spaceId="@spaceId" asp-route-periodo="@month">Definir limite</a>
+        }
+        <form asp-action="Replicate" asp-route-spaceId="@spaceId" method="post">
+            <input type="hidden" name="periodo" value="@month" />
+            <input type="hidden" name="key" value="@Guid.NewGuid()" />
+            <button class="ui-button ui-button-quiet" type="submit">Replicar mês anterior</button>
+        </form>
+    </div>
+}
+<div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+@if (Model.Data.ProcessingPending)
+{
+    <p class="alert alert-warning" role="status">Ainda há recorrências em processamento. Os valores comprometidos são parciais.</p>
+}
+<p class="form-text">Consumo por competência. Parcelas usam o mês de vencimento da fatura. O comprometido soma previsões ainda em aberto, com recorrências geradas até @Model.Data.Through.ToString("dd/MM/yyyy").</p>
+@if (Model.Data.Items.Count == 0)
+{
+    <section class="panel"><partial name="_EmptyState" model='@(new EmptyState("Nenhum limite para este mês", "Você pode definir um orçamento geral e limites por categoria.", "pie"))' /></section>
+}
+else
+{
+    <div class="planning-stack">
+        @foreach (var item in Model.Data.Items)
+        {
+            var archived = item.CategoryId is { } category && Model.Data.Categories.Any(c => c.Id == category && c.Archived);
+            var usage = item.Usage;
+            <section class="panel settings-panel">
+                <header class="panel-heading"><div><h2>@item.Name</h2>
+                    @if (archived) { <p>Categoria arquivada</p> }
+                </div>
+                    @if (Model.Context.CanWrite && !archived)
+                    {
+                        <a class="text-action" asp-action="Editor" asp-route-spaceId="@spaceId" asp-route-periodo="@month"
+                           asp-route-editar="true" asp-route-categoria="@item.CategoryId">Editar limite</a>
+                    }
+                </header>
+                <dl class="planning-figures">
+                    <div><dt>Limite</dt><dd>@FinanceUi.Currency(usage.Limit)</dd></div>
+                    <div><dt>Consumido</dt><dd>@FinanceUi.Currency(usage.Realized) · @PlanningUi.Percent(usage.UsedRatio)</dd></div>
+                    <div><dt>Comprometido</dt><dd>@FinanceUi.Currency(usage.Committed)</dd></div>
+                    <div><dt>Restante realizado</dt><dd class="@(usage.Remaining < 0 ? "text-negative" : null)">@FinanceUi.Currency(usage.Remaining)</dd></div>
+                    <div><dt>Restante previsto</dt><dd class="@(usage.ProjectedRemaining < 0 ? "text-negative" : null)">@FinanceUi.Currency(usage.ProjectedRemaining)</dd></div>
+                </dl>
+                <partial name="_Progress" model='@(PlanningUi.BudgetProgress(item) with { Label = "Utilização do limite" })' />
+            </section>
+        }
+    </div>
+}
+@if (Model.Data.History.Count > 0)
+{
+    <section class="panel settings-panel planning-following" aria-labelledby="budget-history">
+        <h2 id="budget-history">Histórico mensal</h2>
+        <ul class="planning-months">
+            @foreach (var period in Model.Data.History)
+            {
+                <li><a asp-action="Index" asp-route-spaceId="@spaceId" asp-route-periodo="@PlanningUi.MonthInput(period)"
+                       aria-current="@(period == Model.Data.Month ? "page" : null)">@period.ToString("MMM/yyyy", culture)</a></li>
+            }
+        </ul>
+        @if (Model.Data.Revisions.Any(r => r.Version > 1))
+        {
+            <details class="chart-data"><summary>Ver revisões dos limites deste mês</summary>
+                <div class="table-scroll" tabindex="0" role="region" aria-label="Revisões dos limites deste mês">
+                    <table class="data-table">
+                        <thead><tr><th scope="col">Orçamento</th><th scope="col">Versão</th><th scope="col" class="value-column">Limite registrado</th></tr></thead>
+                        <tbody>
+                            @foreach (var revision in Model.Data.Revisions)
+                            {
+                                <tr><th scope="row">@(revision.CategoryId is { } categoryId ? labels[categoryId] : "Orçamento geral")</th>
+                                    <td>@revision.Version</td><td class="value-column financial-value">@FinanceUi.Currency(revision.Amount)</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        }
+    </section>
+}

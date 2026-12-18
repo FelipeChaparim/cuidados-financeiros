@@ -1,0 +1,99 @@
+@model GoalPage
+@{
+    Layout = "_WorkspaceLayout";
+    var details = Model.Details;
+    var item = details.Overview;
+    var goal = item.Goal;
+    var spaceId = Model.Context.Id;
+    var canWrite = Model.Context.CanWrite && goal.ArchivedAt is null;
+    ViewData["Title"] = goal.Name;
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Goals);
+}
+<a class="text-action catalog-back" asp-action="Index" asp-route-spaceId="@spaceId">← Todas as metas</a>
+<header class="page-intro">
+    <div><h1>@goal.Name</h1>
+        <p>@(goal.ArchivedAt is not null ? "Arquivada" : $"Prioridade {FinanceUi.Label(goal.Priority).ToLowerInvariant()}")</p></div>
+    @if (canWrite)
+    {
+        <div class="page-actions">
+            <a class="ui-button ui-button-primary" asp-action="Reserve" asp-route-spaceId="@spaceId" asp-route-id="@goal.Id"
+               asp-route-actionKey="contribuir">Contribuir</a>
+            @if (item.Saved > 0)
+            {
+                <a class="ui-button ui-button-quiet" asp-action="Reserve" asp-route-spaceId="@spaceId" asp-route-id="@goal.Id"
+                   asp-route-actionKey="retirar">Retirar reserva</a>
+            }
+            <a class="ui-button ui-button-quiet" asp-route="GoalEdit" asp-route-spaceId="@spaceId" asp-route-id="@goal.Id">Editar meta</a>
+        </div>
+    }
+</header>
+<div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+<div class="dashboard-grid planning-following">
+    <section class="panel settings-panel">
+        <h2>Progresso</h2>
+        @if (goal.Description is { } description) { <p class="text-break">@description</p> }
+        <div class="planning-progress"><partial name="_Progress" model='@(PlanningUi.GoalProgress(item) with { Label = "Percentual concluído" })' /></div>
+        <dl class="planning-figures">
+            <div><dt>Prazo</dt><dd>@(goal.Deadline?.ToString("dd/MM/yyyy") ?? "Sem prazo")</dd></div>
+            @if (goal.ArchivedAt is null && item.MonthlyRequired(details.Today) is { } required)
+            {
+                <div><dt>@(goal.Deadline < details.Today && required > 0 ? "Valor a aportar agora" : "Valor mensal necessário")</dt>
+                    <dd>@FinanceUi.Currency(required)</dd></div>
+            }
+        </dl>
+    </section>
+    <section class="panel settings-panel">
+        <h2>Reservas por conta</h2>
+        @if (details.Allocations.Count == 0) { <p>Esta meta ainda está sem saldo reservado.</p> }
+        else
+        {
+            <ul class="planning-allocation">
+                @foreach (var account in details.Allocations)
+                {
+                    <li><a asp-controller="FinancialAccounts" asp-action="Details" asp-route-spaceId="@spaceId" asp-route-id="@account.AccountId">@account.Account</a>
+                        <span class="financial-value">@FinanceUi.Currency(account.Amount)</span></li>
+                }
+            </ul>
+        }
+        @if (canWrite && item.Saved == 0)
+        {
+            <details class="chart-data">
+                <summary>Arquivar meta</summary>
+                <form asp-action="Archive" asp-route-spaceId="@spaceId" asp-route-id="@goal.Id" method="post" class="form-stack">
+                    <input name="key" type="hidden" value="@Guid.NewGuid()" />
+                    <p>O histórico fica disponível entre as metas arquivadas.</p>
+                    <button class="ui-button ui-button-quiet" type="submit">Confirmar arquivamento</button>
+                </form>
+            </details>
+        }
+    </section>
+</div>
+<section class="panel movement-panel planning-following">
+    <header class="panel-heading"><h2>Histórico de reservas</h2></header>
+    @if (details.History.Count == 0) { <p class="catalog-list-empty">Nenhuma contribuição ou retirada registrada.</p> }
+    else
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Histórico de reservas">
+            <table class="data-table catalog-table">
+                <thead><tr><th scope="col">Data</th><th scope="col">Tipo</th><th scope="col">Conta</th><th scope="col" class="value-column">Valor</th></tr></thead>
+                <tbody>
+                    @foreach (var row in details.History)
+                    {
+                        <tr><th scope="row">@row.Movement.Date.ToString("dd/MM/yyyy")</th>
+                            <td>@FinanceUi.Label(row.Movement.Kind)
+                                @if (row.Movement.OperationId is { } operationId)
+                                { <a class="catalog-secondary" asp-controller="Movements" asp-action="Details" asp-route-spaceId="@spaceId" asp-route-id="@operationId">Ver movimentação de origem</a> }
+                            </td>
+                            <td>@row.Account</td><td class="value-column financial-value">@FinanceUi.Currency(row.Movement.Amount)</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (details.HistoryCount > GoalService.PageSize)
+        {
+            var paging = new PageNavigation("Páginas de reservas", "registros", details.Page, GoalService.PageSize,
+                details.HistoryCount, page => Url.Action("Details", new { spaceId, id = goal.Id, pagina = page }));
+            <partial name="_Pagination" model="paging" />
+        }
+    }
+</section>

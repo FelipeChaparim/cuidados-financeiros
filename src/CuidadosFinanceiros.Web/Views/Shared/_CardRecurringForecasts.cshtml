@@ -1,0 +1,25 @@
+@model IReadOnlyList<CardForecast>
+@if (Model.Count > 0)
+{
+    var spaceId = ViewContext.RouteData.Values["spaceId"];
+    <section class="panel movement-panel">
+        <header class="panel-heading"><div><h2>Compras recorrentes previstas</h2>
+            <p>As estimativas entram na projeção de saldo. Confirme cada compra para registrá-la na fatura.</p></div></header>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Compras recorrentes previstas">
+            <table class="data-table catalog-table">
+                <thead><tr><th scope="col">Série</th><th scope="col">Compra prevista</th><th scope="col">Vencimento estimado</th><th scope="col" class="value-column">Valor</th></tr></thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        <tr>
+                            <th scope="row"><a asp-controller="Recurrences" asp-action="Details" asp-route-spaceId="@spaceId" asp-route-id="@item.SeriesId">@item.Description</a></th>
+                            <td>@item.ExpectedDate.ToString("dd/MM/yyyy")</td>
+                            <td>@item.Cycle.Due.ToString("dd/MM/yyyy")</td>
+                            <td class="value-column financial-value">@FinanceUi.Currency(item.Amount)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}

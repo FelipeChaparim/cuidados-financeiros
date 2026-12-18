@@ -1,0 +1,119 @@
+@model ReportPage
+@{
+    Layout = "_WorkspaceLayout";
+    ViewData["Title"] = "Relatórios financeiros";
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Reports);
+    var data = Model.Data;
+    var filter = data.Filter;
+    var cash = filter.Basis == AccountingBasis.Cash;
+    var charts = new[] { Model.ResultsChart, Model.PlannedChart, Model.AssetsChart, Model.SavingsChart, Model.CategoriesChart };
+}
+<div class="finance-dashboard">
+    <header class="page-intro dashboard-intro">
+        <div>
+            <h1>Relatórios financeiros</h1>
+            <p>@filter.From!.Value.ToString("dd/MM/yyyy") a @filter.To!.Value.ToString("dd/MM/yyyy") · @FinanceUi.Label(filter.Basis) · @data.Space.Name</p>
+        </div>
+    </header>
+    <partial name="_ReportFilters" model="Model" />
+    @if (data.ProcessingPending)
+    {
+        <p class="alert alert-warning" role="status">Há recorrências em processamento. Os totais previstos ainda são parciais.</p>
+    }
+    <div class="metric-strip catalog-metrics">
+        <partial name="_MetricCard" model='@(new MetricCard("Receitas realizadas", FinanceUi.Currency(data.Totals.Income), $"{FinanceUi.Currency(data.Totals.PlannedIncome)} previstas", "wallet", "positive"))' />
+        <partial name="_MetricCard" model='@(new MetricCard("Despesas realizadas", FinanceUi.Currency(data.Totals.Expense), $"{FinanceUi.Currency(data.Totals.PlannedExpense)} previstas", "bars", "negative"))' />
+        <partial name="_MetricCard" model='@(new MetricCard(cash ? "Entradas menos despesas" : "Resultado por competência", FinanceUi.Currency(data.Totals.Net), "Valores líquidos realizados", "bars", data.Totals.Net < 0 ? "negative" : "positive"))' />
+        <partial name="_MetricCard" model='@(new MetricCard("Taxa de economia", data.Totals.SavingsRate is { } savings ? PlanningUi.Percent(savings) : "—", "Resultado ÷ receitas realizadas", "bars"))' />
+        <partial name="_MetricCard" model='@(new MetricCard("Comprometimento da renda", data.Totals.IncomeCommitment is { } ratio ? PlanningUi.Percent(ratio) : "—", "Despesas ÷ receitas realizadas", "calendar"))' />
+        @if (cash)
+        {
+            <partial name="_MetricCard" model='@(new MetricCard("Variação de caixa", FinanceUi.Currency(data.Totals.CashFlow), "Inclui ajustes, abertura e transferências no recorte", "wallet"))' />
+        }
+    </div>
+    <details class="panel settings-panel chart-data">
+        <summary>Critérios de contabilização</summary>
+        <ul class="mb-0">
+            <li>Competência usa a data informada nas movimentações e o vencimento de parcelas e estornos de cartão. Caixa usa a data de efetivação e atribui pagamentos líquidos de fatura ao cartão.</li>
+            <li>Transferências internas aparecem no fluxo de caixa. Tarifas entram nas despesas. Estornos reduzem o grupo original e podem resultar em valores líquidos negativos.</li>
+            <li>A previsão reúne compromissos em aberto e, com todas as situações selecionadas, as previsões originais preservadas na confirmação. O limite do orçamento é mensal integral, quando disponível.</li>
+            <li>Despesas ligadas a recorrências são fixas. A essencialidade vem da categoria, com herança da categoria principal quando a subcategoria estiver sem classificação.</li>
+            <li>Patrimônio considera caixa realizado e dívida líquida de cartões. O filtro de conta recorta o caixa e as dívidas vinculadas. O de cartão recorta a dívida. Parcelamentos usam o vencimento e preservam a data da compra.</li>
+            <li>Taxa de economia e comprometimento exigem receita líquida positiva. Comparativos consideram apenas as datas selecionadas, inclusive meses ou anos parciais.</li>
+        </ul>
+    </details>
+    <section class="dashboard-section" aria-labelledby="report-charts">
+        <header class="dashboard-section-heading"><h2 id="report-charts">Evolução no período</h2></header>
+        <div class="dashboard-grid">
+            @foreach (var chart in charts)
+            {
+                if (chart is not null) { <partial name="_DashboardChart" model="chart" /> }
+            }
+        </div>
+    </section>
+    <partial name="_ReportPeriods" model='@(new ReportPeriodTable("Comparativo mensal", data.Months, false, cash))' />
+    <partial name="_ReportPeriods" model='@(new ReportPeriodTable("Comparativo anual", data.Years, true, cash))' />
+
+    <section class="dashboard-section" aria-labelledby="report-expenses">
+        <header class="dashboard-section-heading"><h2 id="report-expenses">Análise de despesas</h2></header>
+        <div class="dashboard-grid">
+            @foreach (var group in data.Expenses)
+            {
+                <section class="panel movement-panel">
+                    <header class="panel-heading"><h3>@group.Label</h3></header>
+                    @if (group.Rows.Count == 0)
+                    { <p class="catalog-empty">Sem despesas para este recorte.</p> }
+                    else
+                    {
+                        <div class="table-scroll" tabindex="0" role="region" aria-label="Despesas por @group.Label">
+                            <table class="data-table catalog-table">
+                                <thead><tr><th scope="col">Grupo</th><th scope="col" class="value-column">Realizado</th><th scope="col" class="value-column">Previsto</th></tr></thead>
+                                <tbody>
+                                    @foreach (var row in group.Rows)
+                                    {
+                                        <tr>
+                                            <th scope="row">@row.Label</th>
+                                            <td class="value-column financial-value">@FinanceUi.Currency(row.Actual)</td>
+                                            <td class="value-column financial-value">@FinanceUi.Currency(row.Planned)</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </section>
+            }
+        </div>
+    </section>
+    <section class="panel movement-panel">
+        <header class="panel-heading"><h2>Posição patrimonial</h2></header>
+        @if (data.Positions.Count == 0)
+        { <p class="catalog-empty">Sem datas realizadas no período selecionado.</p> }
+        else
+        {
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Posição patrimonial">
+                <table class="data-table catalog-table">
+                    <thead><tr><th scope="col">Data da posição</th><th scope="col" class="value-column">Caixa realizado</th>
+                        <th scope="col" class="value-column">Dívida líquida de cartões</th><th scope="col" class="value-column">Patrimônio financeiro</th></tr></thead>
+                    <tbody>
+                        @foreach (var row in data.Positions)
+                        {
+                            <tr>
+                                <th scope="row">@row.Date.ToString("dd/MM/yyyy")</th>
+                                <td class="value-column financial-value">@FinanceUi.Currency(row.Cash)</td>
+                                <td class="value-column financial-value">@FinanceUi.Currency(row.CardDebt)</td>
+                                <td class="value-column financial-value">@FinanceUi.Currency(row.NetWorth)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+    <partial name="_ReportDetails" model="Model" />
+</div>
+
+@section Scripts {
+    <script src="~/lib/chartjs/chart.umd.min.js" asp-append-version="true" defer></script>
+    <script src="~/js/dashboard.js" asp-append-version="true" defer></script>
+}

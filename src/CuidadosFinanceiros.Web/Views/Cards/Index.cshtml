@@ -1,0 +1,40 @@
+@model CardsPage
+@{
+    Layout = "_WorkspaceLayout";
+    ViewData["Title"] = "Cartões de crédito";
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Cards);
+    var create = Model.Context.CanWrite ? Url.Action("Editor", new { spaceId = Model.Context.Id }) : null;
+}
+<header class="page-intro">
+    <div><h1>Cartões de crédito</h1><p>Consulte os limites, as compras e as faturas do espaço.</p></div>
+    @if (create is not null) { <a class="ui-button ui-button-primary" href="@create"><partial name="_Icon" model='"plus"' /> Novo cartão</a> }
+</header>
+<section class="panel movement-panel" aria-label="Cartões cadastrados">
+    @if (Model.Cards.Count == 0)
+    {
+        <partial name="_EmptyState" model='@(new EmptyState("Nenhum cartão cadastrado",
+            "Após cadastrar um cartão, suas faturas aparecerão aqui.", "card", create is null ? null : "Cadastrar cartão", create))' />
+    }
+    else
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Limites dos cartões">
+            <table class="data-table catalog-table">
+                <thead><tr><th scope="col">Cartão</th><th scope="col">Bandeira</th><th scope="col">Limite total</th><th scope="col">Limite disponível</th></tr></thead>
+                <tbody>
+                    @foreach (var item in Model.Cards)
+                    {
+                        <tr>
+                            <th scope="row"><span class="catalog-identity">
+                                <partial name="_FinanceMark" model="@(new FinanceMark(item.Card.Color, FinanceIcon.Card))" />
+                                <a asp-action="Details" asp-route-spaceId="@Model.Context.Id" asp-route-cardId="@item.Card.Id">@item.Card.Name</a>
+                            </span></th>
+                            <td>@FinanceUi.Label(item.Card.Brand) @if (item.Card.LastFour is { } last) { <span>· @last</span> }</td>
+                            <td class="financial-value">@FinanceUi.Currency(item.Card.Limit)</td>
+                            <td class="financial-value @FinanceUi.BalanceTone(item.Available)">@FinanceUi.Currency(item.Available)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

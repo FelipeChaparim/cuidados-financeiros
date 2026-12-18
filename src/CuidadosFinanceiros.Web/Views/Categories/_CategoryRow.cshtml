@@ -1,0 +1,28 @@
+@model CategoryRow
+<div class="catalog-category-row">
+    <div class="catalog-identity">
+        <partial name="_FinanceMark" model="@(new FinanceMark(Model.Category.Color, Model.Category.Icon))" />
+        <div>
+            <strong>@Model.Category.Name</strong>
+            @if (Model.Category.IsPreset)
+            {
+                <span class="catalog-badge">Predefinida</span>
+            }
+            @if (Model.Category.Archived)
+            {
+                <span class="catalog-badge">Arquivada</span>
+            }
+            @if (Model.Category.IsEssential is { } essential)
+            {
+                <span class="catalog-secondary">@(essential ? "Essencial" : "Não essencial")</span>
+            }
+        </div>
+    </div>
+    @if (Model.Context.CanWrite && !Model.Category.Archived)
+    {
+        <div class="catalog-actions">
+            <a class="text-action" asp-action="Edit" asp-route-spaceId="@Model.Context.Id" asp-route-id="@Model.Category.Id" aria-label="Editar @Model.Category.Name">Editar</a>
+            <a class="text-action" asp-action="ConfirmArchive" asp-route-spaceId="@Model.Context.Id" asp-route-id="@Model.Category.Id" aria-label="Arquivar @Model.Category.Name">Arquivar</a>
+        </div>
+    }
+</div>

@@ -1,0 +1,26 @@
+@model IReadOnlyList<SpaceSummary>
+@{
+    ViewData["Title"] = "Meus espaços";
+}
+<section class="content-panel">
+    <header class="page-intro">
+        <h1 class="h2">Meus espaços</h1>
+        <a class="ui-button ui-button-primary" asp-action="Create">Novo espaço familiar</a>
+    </header>
+    @if (Model.Count == 0)
+    {
+        <p>Você ainda não tem acesso a um espaço.</p>
+    }
+    else
+    {
+        <ul class="list-group list-group-flush">
+            @foreach (var space in Model)
+            {
+                <li class="list-group-item px-0 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <a class="text-break fw-semibold" asp-action="Details" asp-route-spaceId="@space.Id">@space.Name</a>
+                    <span class="text-body-secondary">@(space.Kind == SpaceKind.Personal ? "Pessoal" : "Familiar") · @SharingUi.Role(space.Role)</span>
+                </li>
+            }
+        </ul>
+    }
+</section>

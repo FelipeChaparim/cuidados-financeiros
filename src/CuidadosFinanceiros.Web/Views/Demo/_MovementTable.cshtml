@@ -1,0 +1,78 @@
+@model DemoPage
+@{
+    var withActions = Model.Section.Key == "movimentacoes";
+    var resetUrl = Url.Action("Index", "Demo", new { section = "movimentacoes", periodo = Model.Period.Key });
+}
+<div class="movement-table-wrap" data-movement-table hidden="@(Model.Movements.Count == 0)">
+    <table class="data-table movement-table">
+        <caption class="visually-hidden">Movimentações demonstrativas de @Model.Period.Label</caption>
+        <thead>
+            <tr>
+                <th scope="col">Descrição</th>
+                <th scope="col" class="movement-extra">Categoria</th>
+                <th scope="col" class="movement-account">Conta</th>
+                <th scope="col" class="movement-extra">Data</th>
+                <th scope="col" class="value-column">Valor</th>
+                @if (withActions)
+                {
+                    <th scope="col" class="action-column"><span class="visually-hidden">Ações</span></th>
+                }
+            </tr>
+        </thead>
+        <tbody data-movement-rows>
+            @foreach (var movement in Model.Movements)
+            {
+                var isIncome = movement.Amount > 0;
+                <tr>
+                    <th scope="row">
+                        <div class="movement-identity">
+                            <span class="movement-icon @(isIncome ? "tone-positive" : "tone-neutral")"><partial name="_Icon" model="movement.Icon" /></span>
+                            <span class="movement-text">
+                                <strong data-movement-name>@movement.Name</strong>
+                                <small class="movement-mobile-detail">@movement.Category · @Model.Date(movement.Day).ToString("dd/MM")</small>
+                            </span>
+                        </div>
+                    </th>
+                    <td class="movement-extra">@movement.Category</td>
+                    <td class="movement-account">@movement.Account</td>
+                    <td class="movement-extra"><time datetime="@Model.Date(movement.Day).ToString("yyyy-MM-dd")">@($"{movement.Day:00} {Model.Period.ShortName}")</time></td>
+                    <td class="financial-value value-column @(isIncome ? "text-positive" : "text-negative")">
+                        @(isIncome ? "+" : "−")@DemoCatalog.Currency(Math.Abs(movement.Amount))
+                    </td>
+                    @if (withActions)
+                    {
+                        <td class="action-column">
+                            <button type="button" class="icon-button table-action" data-demo-delete aria-haspopup="dialog" aria-controls="delete-movement"
+                                    aria-label="Excluir @movement.Name" title="Excluir lançamento">
+                                <partial name="_Icon" model='"trash"' />
+                            </button>
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+<div data-demo-empty hidden="@(Model.Movements.Count > 0)">
+    <partial name="_EmptyState" model='@(new EmptyState("Nenhuma movimentação encontrada",
+        "Experimente outro termo ou limpe os filtros para ver os exemplos.", "search", "Limpar filtros", resetUrl))' />
+</div>
+<template id="movement-template">
+    <tr>
+        <th scope="row">
+            <div class="movement-identity">
+                <span class="movement-icon tone-neutral"><partial name="_Icon" model='"arrows"' /></span>
+                <span class="movement-text"><strong data-movement-name></strong><small class="movement-mobile-detail" data-cell="mobile"></small></span>
+            </div>
+        </th>
+        <td class="movement-extra" data-cell="category"></td><td class="movement-account" data-cell="account"></td>
+        <td class="movement-extra" data-cell="date"></td><td class="financial-value value-column" data-cell="amount"></td>
+        @if (withActions)
+        {
+            <td class="action-column">
+                <button type="button" class="icon-button table-action" data-demo-delete aria-haspopup="dialog" aria-controls="delete-movement"
+                        title="Excluir lançamento"><partial name="_Icon" model='"trash"' /></button>
+            </td>
+        }
+    </tr>
+</template>

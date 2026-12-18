@@ -1,0 +1,216 @@
+@model ProjectionPage
+@{
+    Layout = "_WorkspaceLayout";
+    ViewData["Title"] = "Projeção de saldo";
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Projection);
+    var data = Model.Projection;
+    var spaceId = Model.Context.Id;
+    var firstNegative = Model.Deficits.FirstOrDefault();
+    var overdue = data.Overdue.ToArray();
+    var chartDays = data.Days.Where(day => day.Date == data.Today || day.Date == data.Through || day.Entries.Count > 0).ToArray();
+}
+<div class="finance-dashboard">
+    <header class="page-intro dashboard-intro"><div><h1>Projeção de saldo</h1>
+        <p>De @data.Today.ToString("dd/MM/yyyy") a @data.Through.ToString("dd/MM/yyyy") · @Model.Context.Space.Name</p></div>
+        <a class="ui-button ui-button-quiet" asp-controller="Calendar" asp-action="Index" asp-route-spaceId="@spaceId">Ver calendário</a>
+    </header>
+    <section class="panel settings-panel">
+        <form class="form-stack" asp-action="Index" asp-route-spaceId="@spaceId" method="get">
+            <div class="calendar-filters">
+                <div><label class="form-label" for="projection-horizon">Horizonte</label>
+                    <select id="projection-horizon" name="meses" class="form-select">
+                        @foreach (var horizon in new[] { 3, 6, 12 })
+                        { <option value="@horizon" selected="@(horizon == Model.Horizon)">@horizon meses</option> }
+                    </select></div>
+                <div><label class="form-label" for="projection-view">Visualização</label>
+                    <select id="projection-view" name="visao" class="form-select">
+                        <option value="diaria" selected="@(!Model.Monthly)">Diária</option>
+                        <option value="mensal" selected="@Model.Monthly">Mensal</option>
+                    </select></div>
+                @if (data.Accounts.Count == 0)
+                {
+                    <button type="submit" class="ui-button ui-button-quiet">Atualizar projeção</button>
+                }
+            </div>
+            @if (data.Accounts.Count > 0)
+            {
+                <details class="chart-data" open="@(Model.Selection.Length > 0)">
+                    <summary>Contas na projeção (@(Model.Selection.Length == 0 ? "todas" : Model.Selection.Distinct().Count().ToString()))</summary>
+                    <fieldset>
+                        <legend class="form-label">Selecione as contas para comparar</legend>
+                        <div class="form-text">Deixe todas desmarcadas para ver o consolidado.</div>
+                        @foreach (var account in data.Accounts)
+                        {
+                            <div class="form-check">
+                                <input class="form-check-input" id="conta-@account.Id" type="checkbox" name="conta" value="@account.Id" checked="@Model.Selection.Contains(account.Id)" />
+                                <label class="form-check-label" for="conta-@account.Id">@account.Name@(account.Archived ? " · Arquivada" : "")</label>
+                            </div>
+                        }
+                    </fieldset>
+                </details>
+                <div class="catalog-actions"><button type="submit" class="ui-button ui-button-quiet">Atualizar projeção</button></div>
+            }
+        </form>
+    </section>
+    @if (data.ProcessingPending)
+    {
+        <p class="alert alert-warning" role="status">Ainda há recorrências a processar. Os valores exibidos são parciais.</p>
+    }
+    <div class="metric-strip catalog-metrics">
+        <partial name="_MetricCard" model='@(new MetricCard("Saldo realizado", FinanceUi.Currency(data.RealizedBalance), "Base de caixa até hoje", "wallet"))' />
+        <partial name="_MetricCard" model='@(new MetricCard("Saldo no fim do horizonte", FinanceUi.Currency(data.Days[^1].Balance), "Após entradas e saídas previstas", "bars"))' />
+        <partial name="_MetricCard" model='@(new MetricCard("Primeiro saldo previsto negativo",
+            firstNegative?.Start.ToString("dd/MM/yyyy") ?? "Sem saldo negativo",
+            firstNegative is null ? "No horizonte exibido" : $"{Model.Deficits.Count} intervalo(s) abaixo de zero",
+            "calendar", firstNegative is null ? "neutral" : "negative"))' />
+    </div>
+    @if (data.Reserved > 0)
+    {
+        <p class="form-text"><strong>@FinanceUi.Currency(data.Available)</strong> disponíveis hoje · @FinanceUi.Currency(data.Reserved) reservados para metas.</p>
+    }
+    <section class="dashboard-section" aria-labelledby="projection-charts-title">
+        <header class="dashboard-section-heading"><h2 id="projection-charts-title">Evolução projetada</h2></header>
+        <div class="dashboard-grid dashboard-grid-lead">
+            <partial name="_DashboardChart" model="Model.BalanceChart" />
+            <partial name="_DashboardChart" model="Model.CommitmentsChart" />
+        </div>
+    </section>
+    <section class="panel movement-panel">
+        <header class="panel-heading"><div><h2>Comprometimento da renda</h2>
+            <p>Obrigações do mês divididas pelas receitas previstas. O primeiro e o último mês podem ser parciais.</p></div></header>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Comprometimento mensal da renda">
+            <table class="data-table catalog-table">
+                <thead><tr><th scope="col">Mês</th><th scope="col" class="value-column">Receitas previstas</th>
+                    <th scope="col" class="value-column">Obrigações</th><th scope="col" class="value-column">% da renda</th>
+                    <th scope="col" class="value-column">Menor saldo diário</th><th scope="col" class="value-column">Saldo final</th></tr></thead>
+                <tbody>
+                    @foreach (var month in Model.Months)
+                    {
+                        <tr>
+                            <th scope="row">@DashboardPage.MonthLabel(month.Month)</th>
+                            <td class="value-column financial-value">@FinanceUi.Currency(month.Income)</td>
+                            <td class="value-column financial-value">@FinanceUi.Currency(month.Payables)</td>
+                            <td class="value-column financial-value @(month.IncomeCommitment > 1m ? "text-negative" : null)">
+                                @(month.IncomeCommitment is { } ratio ? PlanningUi.Percent(ratio) : "Sem renda prevista")</td>
+                            <td class="value-column financial-value @FinanceUi.BalanceTone(month.MinimumBalance)">@FinanceUi.Currency(month.MinimumBalance)</td>
+                            <td class="value-column financial-value @FinanceUi.BalanceTone(month.ClosingBalance)">@FinanceUi.Currency(month.ClosingBalance)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+    @if (Model.Deficits.Count > 0)
+    {
+        <section class="panel movement-panel">
+            <header class="panel-heading"><h2>Períodos deficitários</h2></header>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Períodos com saldo negativo">
+                <table class="data-table catalog-table">
+                    <thead><tr><th scope="col">Primeiro dia</th><th scope="col">Último dia no horizonte</th><th scope="col" class="value-column">Menor saldo</th></tr></thead>
+                    <tbody>
+                        @foreach (var period in Model.Deficits)
+                        {
+                            <tr><th scope="row">@period.Start.ToString("dd/MM/yyyy")</th><td>@period.End.ToString("dd/MM/yyyy")</td>
+                                <td class="value-column financial-value text-negative">@FinanceUi.Currency(period.Minimum)</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+    <section class="panel settings-panel">
+        <h2>Atrasados</h2>
+        <p>Pendências anteriores a hoje entram no saldo de hoje. As datas abaixo são os vencimentos originais.</p>
+        @if (overdue.Length == 0) { <p>Nenhuma pendência em atraso para as contas selecionadas.</p> }
+        else
+        {
+            <dl class="planning-figures">
+                <div><dt>Receitas a receber</dt><dd>@FinanceUi.Currency(overdue.Sum(entry => entry.ExpectedIncome))</dd></div>
+                <div><dt>Obrigações a pagar</dt><dd>@FinanceUi.Currency(overdue.Sum(entry => entry.Payable))</dd></div>
+                <div><dt>Impacto líquido hoje</dt><dd>@FinanceUi.Currency(overdue.Sum(entry => entry.Amount))</dd></div>
+            </dl>
+            <partial name="_ProjectionEntryList" model="@(new ProjectionEntryList(spaceId, overdue, true))" />
+        }
+    </section>
+    <section class="panel movement-panel">
+        <header class="panel-heading"><div><h2>Detalhamento @(Model.Monthly ? "mensal" : "diário")</h2>
+            <p>@(Model.Monthly ? "Abra um mês para conferir os compromissos." : "Dias com previsão e datas de início e fim. O gráfico contém todos os dias.")</p></div></header>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Valores projetados">
+            <table class="data-table catalog-table">
+                <thead><tr><th scope="col">Referência</th><th scope="col">Lançamentos</th>
+                    <th scope="col" class="value-column">Variação</th><th scope="col" class="value-column">Saldo final</th></tr></thead>
+                <tbody>
+                    @if (Model.Monthly)
+                    {
+                        @foreach (var month in Model.Months)
+                        {
+                            var entries = data.Days.Where(day => day.Date.Year == month.Month.Year && day.Date.Month == month.Month.Month)
+                                .SelectMany(day => day.Entries).Where(entry => entry.Date >= data.Today).ToArray();
+                            <tr>
+                                <th scope="row">@DashboardPage.MonthLabel(month.Month)</th>
+                                <td>
+                                    @if (entries.Length > 0)
+                                    {
+                                        <details class="chart-data"><summary>@entries.Length registro(s) do mês</summary>
+                                            <partial name="_ProjectionEntryList" model="@(new ProjectionEntryList(spaceId, entries, true))" />
+                                        </details>
+                                    }
+                                    @if (month.Month.Year == data.Today.Year && month.Month.Month == data.Today.Month && overdue.Length > 0)
+                                    { <span class="catalog-secondary">Inclui o impacto dos atrasados</span> }
+                                    else if (entries.Length == 0) { <span>Sem previsão no período</span> }
+                                </td>
+                                <td class="value-column financial-value @FinanceUi.BalanceTone(month.NetChange)">@FinanceUi.Currency(month.NetChange)</td>
+                                <td class="value-column financial-value @FinanceUi.BalanceTone(month.ClosingBalance)">@FinanceUi.Currency(month.ClosingBalance)</td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        @foreach (var day in chartDays)
+                        {
+                            var entries = day.Entries.Where(entry => entry.Date >= data.Today).ToArray();
+                            var change = day.Entries.Sum(entry => entry.Amount);
+                            <tr>
+                                <th scope="row">@day.Date.ToString("dd/MM/yyyy")</th>
+                                <td>
+                                    @if (entries.Length > 0)
+                                    { <partial name="_ProjectionEntryList" model="@(new ProjectionEntryList(spaceId, entries, false))" /> }
+                                    @if (day.Date == data.Today && overdue.Length > 0)
+                                    { <span class="catalog-secondary">Inclui o impacto dos atrasados</span> }
+                                    else if (entries.Length == 0) { <span>Sem previsão no dia</span> }
+                                </td>
+                                <td class="value-column financial-value @FinanceUi.BalanceTone(change)">@FinanceUi.Currency(change)</td>
+                                <td class="value-column financial-value @FinanceUi.BalanceTone(day.Balance)">@FinanceUi.Currency(day.Balance)</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+    @if (data.Unassigned.Count > 0)
+    {
+        <section class="panel settings-panel">
+            <h2>Faturas sem conta sugerida</h2>
+            <p>Estes valores fazem parte da projeção consolidada.</p>
+            <partial name="_ProjectionEntryList" model="@(new ProjectionEntryList(spaceId, data.Unassigned, true))" />
+        </section>
+    }
+    <section class="panel settings-panel">
+        <h2>Premissas da projeção</h2>
+        <ul class="projection-assumptions">
+            <li>A referência é o caixa realizado até hoje no fuso do espaço. Previsões pendentes alteram apenas a estimativa.</li>
+            <li>Compras e parcelas entram pelo valor líquido da fatura no vencimento. Faturas quitadas já compõem o caixa.</li>
+            <li>Transferências internas aparecem pelas entradas e saídas das contas selecionadas. O principal fica fora do comprometimento da renda.</li>
+            <li>O percentual mensal usa receitas e obrigações previstas a partir de hoje. Atrasados ficam em separado e afetam o saldo de hoje.</li>
+            @if (data.MaterializedThrough is { } cutoff && cutoff < data.Through)
+            {
+                <li>Após @cutoff.ToString("dd/MM/yyyy"), as séries recorrentes geram estimativas para este cálculo sem criar lançamentos.</li>
+            }
+        </ul>
+    </section>
+</div>
+@section Scripts {
+    <script src="~/lib/chartjs/chart.umd.min.js" asp-append-version="true" defer></script>
+    <script src="~/js/dashboard.js" asp-append-version="true" defer></script>
+}

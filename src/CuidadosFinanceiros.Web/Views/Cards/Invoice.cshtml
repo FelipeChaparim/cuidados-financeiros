@@ -1,0 +1,71 @@
+@model InvoicePage
+@{
+    Layout = "_WorkspaceLayout";
+    var details = Model.Details;
+    var invoice = details.Summary;
+    var spaceId = Model.Context.Id;
+    var cardId = details.Card.Id;
+    var invoiceId = invoice.Id;
+    ViewData["Title"] = $"Fatura de {invoice.Due:MM/yyyy}";
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Cards);
+}
+<a class="text-action catalog-back" asp-action="Details" asp-route-spaceId="@spaceId" asp-route-cardId="@cardId">← Voltar ao cartão</a>
+<header class="page-intro">
+    <div><h1>Fatura de @invoice.Due.ToString("MM/yyyy")</h1><p>@details.Card.Name · @invoice.Status(Model.Today)</p>
+        @if (details.SuggestedAccount is { } account) { <p class="text-break">Conta sugerida · @account</p> }
+    </div>
+    @if (Model.Context.CanWrite)
+    {
+        <div class="page-actions">
+            @if (!invoice.Paid)
+            { <a class="ui-button ui-button-quiet" asp-action="ReviewInvoice" asp-route-spaceId="@spaceId" asp-route-cardId="@cardId" asp-route-invoiceId="@invoiceId" asp-route-actionKey="conta">Conta sugerida</a> }
+            @if (!invoice.Closed && Model.Today > invoice.Close)
+            { <a class="ui-button ui-button-quiet" asp-action="ReviewInvoice" asp-route-spaceId="@spaceId" asp-route-cardId="@cardId" asp-route-invoiceId="@invoiceId" asp-route-actionKey="fechar">Fechar fatura</a> }
+            @if (invoice.Outstanding > 0 && Model.Today > invoice.Close)
+            { <a class="ui-button ui-button-primary" asp-action="ReviewInvoice" asp-route-spaceId="@spaceId" asp-route-cardId="@cardId" asp-route-invoiceId="@invoiceId" asp-route-actionKey="pagar">Registrar pagamento integral</a> }
+            @if (invoice.Paid)
+            { <a class="ui-button ui-button-quiet" asp-action="ReviewInvoice" asp-route-spaceId="@spaceId" asp-route-cardId="@cardId" asp-route-invoiceId="@invoiceId" asp-route-actionKey="estornar-pagamento">Estornar pagamento</a> }
+        </div>
+    }
+</header>
+<div class="metric-strip catalog-metrics">
+    <partial name="_MetricCard" model='@(new MetricCard("Total da fatura", FinanceUi.Currency(invoice.Total), $"Fechamento em {invoice.Close:dd/MM/yyyy}", "card"))' />
+    <partial name="_MetricCard" model='@(new MetricCard("Saldo a pagar", FinanceUi.Currency(invoice.Outstanding), $"Vencimento em {invoice.Due:dd/MM/yyyy}", "wallet"))' />
+</div>
+<partial name="_CardRecurringForecasts" model="details.RecurringForecasts" />
+<section class="panel movement-panel" aria-label="Itens da fatura">
+    <header class="panel-heading"><h2>Itens da fatura</h2></header>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Compras, estornos e créditos">
+        <table class="data-table catalog-table">
+            <thead><tr><th scope="col">Item</th><th scope="col">Data original</th><th scope="col">Referência mensal</th><th scope="col" class="value-column">Valor</th></tr></thead>
+            <tbody>
+                @foreach (var line in details.Lines)
+                {
+                    <tr>
+                        <th scope="row">
+                            @if (line.PurchaseId is { } purchaseId) { <a asp-action="Purchase" asp-route-spaceId="@spaceId" asp-route-cardId="@cardId" asp-route-purchaseId="@purchaseId">@line.Description</a> }
+                            else { @line.Description }
+                            @if (line.Cancelled) { <span class="catalog-secondary">Parcela cancelada</span> }
+                            else if (line.Kind == InvoiceItemKind.Refund) { <span class="catalog-secondary">Estorno em @line.EventDate.ToString("dd/MM/yyyy")</span> }
+                            else if (line.Number is { } number) { <span class="catalog-secondary">Parcela @number</span> }
+                            @if (line.Category is { } category) { <span class="catalog-secondary">@category</span> }
+                            @if (line.Note is { } note) { <span class="catalog-secondary">@note</span> }
+                        </th>
+                        <td>@(line.PurchaseId is null ? "—" : line.OriginalDate.ToString("dd/MM/yyyy"))</td>
+                        <td>@(line.Category is null || line.Cancelled ? "—" : invoice.Due.ToString("MM/yyyy"))</td>
+                        <td class="value-column financial-value">@FinanceUi.Currency(line.Amount)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+@if (details.Payments.Count > 0)
+{
+    <section class="panel settings-panel"><h2>Histórico de pagamentos</h2>
+        @foreach (var payment in details.Payments)
+        { <p>@payment.Date.ToString("dd/MM/yyyy") · @payment.AccountName · <a asp-controller="Movements" asp-action="Details" asp-route-spaceId="@spaceId" asp-route-id="@payment.OperationId">@FinanceUi.Currency(payment.Amount)</a>
+            @if (payment.ReversalId is { } reversalId)
+            { <span> · <a asp-controller="Movements" asp-action="Details" asp-route-spaceId="@spaceId" asp-route-id="@reversalId">Estornado em @payment.ReversalDate?.ToString("dd/MM/yyyy")</a></span> }</p> }
+    </section>
+}

@@ -1,0 +1,25 @@
+@model ProjectionEntryLink
+@{
+    var entry = Model.Entry;
+}
+@if (entry.InvoiceId is { } invoiceId)
+{
+    <a asp-controller="Cards" asp-action="Invoice" asp-route-spaceId="@Model.SpaceId"
+       asp-route-cardId="@entry.CardId" asp-route-invoiceId="@invoiceId">@entry.Label</a>
+}
+else if (entry.CardId is { } cardId)
+{
+    <a asp-controller="Cards" asp-action="Details" asp-route-spaceId="@Model.SpaceId" asp-route-cardId="@cardId">@entry.Label</a>
+}
+else if (entry.OperationId is { } operationId)
+{
+    <a asp-controller="Movements" asp-action="Details" asp-route-spaceId="@Model.SpaceId" asp-route-id="@operationId">@entry.Label</a>
+}
+else if (entry.Cash?.SeriesId is { } seriesId)
+{
+    <a asp-controller="Recurrences" asp-action="Details" asp-route-spaceId="@Model.SpaceId" asp-route-id="@seriesId">@entry.Label</a>
+}
+else
+{
+    @entry.Label
+}

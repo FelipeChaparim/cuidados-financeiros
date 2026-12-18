@@ -1,0 +1,58 @@
+@model ReportPage
+@{
+    var data = Model.Data;
+}
+<section class="panel movement-panel" id="parcelamentos">
+    <header class="panel-heading"><h2>Histórico de parcelamentos</h2></header>
+    @if (data.Installments.Count == 0)
+    { <p class="catalog-empty">Sem parcelas com vencimento no período e nos filtros selecionados.</p> }
+    else
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Histórico de parcelamentos">
+            <table class="data-table catalog-table">
+                <thead><tr><th scope="col">Compra</th><th scope="col">Data da compra</th><th scope="col">Vencimento</th>
+                    <th scope="col">Cartão</th><th scope="col">Conta indicada</th><th scope="col">Categoria</th>
+                    <th scope="col">Parcela</th><th scope="col">Situação</th><th scope="col" class="value-column">Valor</th></tr></thead>
+                <tbody>
+                    @foreach (var row in data.Installments.Skip((Model.InstallmentPage - 1) * ReportPage.PageSize).Take(ReportPage.PageSize))
+                    {
+                        <tr>
+                            <th scope="row">@row.Description</th><td>@row.PurchaseDate.ToString("dd/MM/yyyy")</td><td>@row.Due.ToString("dd/MM/yyyy")</td>
+                            <td>@Model.Labels.Card(row.CardId)</td><td>@Model.Labels.Account(row.AccountId)</td>
+                            <td>@Model.Labels.Category(row.CategoryId)</td><td>@row.Number/@row.Count</td>
+                            <td>@(row.Cancelled ? "Cancelada" : row.Paid ? "Fatura quitada" : "Fatura em aberto")</td>
+                            <td class="value-column financial-value">@FinanceUi.Currency(row.Amount)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_ReportPager" model='@(new ReportPager(Model, true, "parcelamentos"))' />
+    }
+</section>
+<section class="panel movement-panel" id="detalhamento">
+    <header class="panel-heading"><h2>Detalhamento dos lançamentos</h2></header>
+    @if (data.Facts.Count == 0)
+    { <p class="catalog-empty">Sem lançamentos para o período e os filtros selecionados.</p> }
+    else
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Detalhamento dos lançamentos">
+            <table class="data-table catalog-table">
+                <thead><tr><th scope="col">Data de referência</th><th scope="col">Descrição</th><th scope="col">Tipo</th>
+                    <th scope="col">Situação</th><th scope="col">Conta</th><th scope="col">Cartão</th>
+                    <th scope="col">Categoria</th><th scope="col" class="value-column">Valor assinado</th></tr></thead>
+                <tbody>
+                    @foreach (var row in data.Facts.Skip((Model.Page - 1) * ReportPage.PageSize).Take(ReportPage.PageSize))
+                    {
+                        <tr>
+                            <td>@row.Date.ToString("dd/MM/yyyy")</td><th scope="row">@row.Description</th><td>@FinanceUi.Label(row.Kind)</td>
+                            <td>@FinanceUi.Label(row.Scenario)</td><td>@Model.Labels.Account(row.AccountId)</td><td>@Model.Labels.Card(row.CardId)</td>
+                            <td>@Model.Labels.Category(row.CategoryId)</td><td class="value-column financial-value">@FinanceUi.Currency(row.Amount)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_ReportPager" model='@(new ReportPager(Model, false, "detalhamento"))' />
+    }
+</section>

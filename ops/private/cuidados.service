@@ -1,0 +1,29 @@
+[Unit]
+Description=Cuidados Financeiros privado
+After=network.target postgresql.service
+Wants=postgresql.service
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+User=cuidados
+Group=cuidados
+WorkingDirectory=/opt/cuidados/current/web
+EnvironmentFile=/etc/cuidados/web.env
+Environment=DOTNET_ENVIRONMENT=Production ASPNETCORE_ENVIRONMENT=Production
+ExecStart=/usr/bin/dotnet CuidadosFinanceiros.Web.dll
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=45
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/cuidados/keys
+PrivateTmp=true
+LimitCORE=0
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

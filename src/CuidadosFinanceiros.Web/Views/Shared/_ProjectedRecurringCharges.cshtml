@@ -1,0 +1,21 @@
+@model ProjectedRecurringCharges
+@if (Model.Charges.Count > 0)
+{
+    <details class="chart-data projection-recurring-charges">
+        <summary>Compras recorrentes previstas</summary>
+        <ul>
+            @foreach (var charge in Model.Charges)
+            {
+                <li>
+                    <a asp-controller="Recurrences" asp-action="Details" asp-route-spaceId="@Model.SpaceId" asp-route-id="@charge.SeriesId">@charge.Description</a>
+                    <span class="catalog-secondary">@charge.ExpectedDate.ToString("dd/MM/yyyy") · @FinanceUi.Currency(charge.Amount)</span>
+                    @if (!charge.Simulated && charge.ExpectedDate <= Model.ConfirmThrough)
+                    {
+                        <a class="text-action" asp-controller="Recurrences" asp-action="Occurrence" asp-route-spaceId="@Model.SpaceId"
+                           asp-route-id="@charge.SeriesId" asp-route-ordinal="@charge.Ordinal" asp-route-mode="confirmar">Confirmar compra</a>
+                    }
+                </li>
+            }
+        </ul>
+    </details>
+}

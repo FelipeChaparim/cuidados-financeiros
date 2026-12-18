@@ -1,0 +1,45 @@
+@model SpaceActivityPage
+@{
+    var spaceId = Model.Space.Id;
+    Layout = "_WorkspaceLayout";
+    ViewData["Title"] = "Histórico do espaço";
+    ViewData["Workspace"] = new WorkspaceContext(WorkspaceNavigation.Find("configuracoes")!, Model.Space.Name, spaceId);
+}
+<div class="finance-dashboard">
+    <header class="page-intro dashboard-intro">
+        <div><h1>Histórico do espaço</h1><p>@Model.Space.Name</p></div>
+        <a class="ui-button ui-button-quiet" asp-controller="Spaces" asp-action="Section" asp-route-spaceId="@spaceId" asp-route-section="configuracoes">Configurações</a>
+    </header>
+    <section class="panel movement-panel">
+        @if (Model.Entries.Count == 0)
+        { <p class="catalog-empty">Ainda não há alterações registradas neste espaço.</p> }
+        else
+        {
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Histórico de alterações">
+                <table class="data-table catalog-table">
+                    <thead><tr><th scope="col">Data e hora</th><th scope="col">Alteração</th><th scope="col">Responsável</th><th scope="col">Participante envolvido</th></tr></thead>
+                    <tbody>
+                        @foreach (var entry in Model.Entries)
+                        {
+                            <tr>
+                                <td>@SharingUi.Timestamp(entry.Date, Model.Space.TimeZone)</td>
+                                <th scope="row">@SharingUi.Action(entry.Action)</th>
+                                <td>@entry.Author</td><td>@(entry.Participant ?? "—")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        @if (Model.Pages > 1)
+        {
+            <nav class="catalog-actions" aria-label="Páginas do histórico">
+                @if (Model.Page > 1)
+                { <a class="ui-button ui-button-quiet" asp-action="History" asp-route-spaceId="@spaceId" asp-route-pagina="@(Model.Page - 1)" rel="prev">Anterior</a> }
+                <span>Página @Model.Page de @Model.Pages</span>
+                @if (Model.Page < Model.Pages)
+                { <a class="ui-button ui-button-quiet" asp-action="History" asp-route-spaceId="@spaceId" asp-route-pagina="@(Model.Page + 1)" rel="next">Próxima</a> }
+            </nav>
+        }
+    </section>
+</div>

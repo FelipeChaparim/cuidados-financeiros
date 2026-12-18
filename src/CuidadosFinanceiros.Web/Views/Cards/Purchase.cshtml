@@ -1,0 +1,53 @@
+@model PurchasePage
+@{
+    Layout = "_WorkspaceLayout";
+    var purchase = Model.Details.Purchase;
+    var spaceId = Model.Context.Id;
+    var cardId = purchase.CardId;
+    var purchaseId = purchase.Id;
+    ViewData["Title"] = purchase.Description;
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Cards);
+}
+<a class="text-action catalog-back" asp-action="Details" asp-route-spaceId="@spaceId" asp-route-cardId="@cardId">← Voltar ao cartão</a>
+<header class="page-intro">
+    <div><h1>@purchase.Description</h1><p>@Model.Details.Card.Name · @Model.Details.Category · Compra em @purchase.PurchaseDate.ToString("dd/MM/yyyy")</p></div>
+    @if (Model.Context.CanWrite)
+    {
+        <div class="page-actions">
+            @if (Model.Details.Lines.Any(line => line.CanCancel))
+            { <a class="ui-button ui-button-quiet" asp-action="ReviewPurchase" asp-route-spaceId="@spaceId" asp-route-cardId="@cardId" asp-route-purchaseId="@purchaseId" asp-route-actionKey="cancelar">Cancelar parcelas abertas</a> }
+            @if (Model.Details.Refundable > 0)
+            { <a class="ui-button ui-button-quiet" asp-action="ReviewPurchase" asp-route-spaceId="@spaceId" asp-route-cardId="@cardId" asp-route-purchaseId="@purchaseId" asp-route-actionKey="estornar">Registrar estorno</a> }
+        </div>
+    }
+</header>
+@if (Model.Details.Author is { } author)
+{
+    <p>Responsável pelo lançamento · @author</p>
+}
+<section class="panel movement-panel" aria-label="Parcelas da compra">
+    <header class="panel-heading"><div><h2>Parcelas</h2><p>Total original @FinanceUi.Currency(purchase.Total) · Saldo estornável @FinanceUi.Currency(Model.Details.Refundable)</p></div></header>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Parcelas e situação">
+        <table class="data-table catalog-table">
+            <thead><tr><th scope="col">Parcela</th><th scope="col">Vencimento</th><th scope="col">Situação</th><th scope="col">Valor original</th><th scope="col">Estornado</th></tr></thead>
+            <tbody>
+                @foreach (var line in Model.Details.Lines)
+                {
+                    <tr><th scope="row">@line.Item.Number de @purchase.InstallmentCount</th>
+                        <td><a asp-action="Invoice" asp-route-spaceId="@spaceId" asp-route-cardId="@cardId" asp-route-invoiceId="@line.InvoiceId">@line.Due.ToString("dd/MM/yyyy")</a></td>
+                        <td>@(line.Item.Cancelled ? "Cancelada" : "Registrada") @if (line.Item.Note is { } note) { <span class="catalog-secondary">@note</span> }
+                            @if (line.CanCancel && Model.Context.CanWrite)
+                            { <span class="catalog-secondary"><a asp-action="ReviewPurchase" asp-route-spaceId="@spaceId" asp-route-cardId="@cardId" asp-route-purchaseId="@purchaseId" asp-route-actionKey="cancelar" asp-route-parcela="@line.Item.Id">Cancelar parcela</a></span> }</td>
+                        <td class="financial-value">@FinanceUi.Currency(line.Item.Amount)</td><td class="financial-value">@FinanceUi.Currency(line.Refunded)</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+@if (Model.Details.Refunds.Count > 0)
+{
+    <section class="panel settings-panel"><h2>Histórico de estornos</h2>
+        @foreach (var item in Model.Details.Refunds.OrderBy(x => x.EventDate))
+        { <p>@item.EventDate.ToString("dd/MM/yyyy") · @FinanceUi.Currency(item.Amount) · @item.Note</p> }
+    </section>
+}

@@ -1,0 +1,222 @@
+@using System.Globalization
+@model DashboardPage
+@{
+    Layout = "_WorkspaceLayout";
+    ViewData["Title"] = "Visão geral";
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Overview);
+    var data = Model.Data;
+    var forecast = data.Projection;
+    var spaceId = Model.Context.Id;
+    var selected = data.Selected;
+    var savings = selected.SavingsRate?.ToString("P1", CultureInfo.GetCultureInfo("pt-BR")) ?? "—";
+    var committed = forecast.ProcessingPending ? "Parcial · recorrências em processamento" : $"Até {forecast.Through:dd/MM/yyyy}";
+}
+<div class="finance-dashboard">
+    <header class="page-intro dashboard-intro">
+        <div><h1>Visão geral</h1><p>@data.Space.Name · Posição em @forecast.Today.ToString("dd/MM/yyyy")</p></div>
+        <form class="dashboard-period" asp-controller="Spaces" asp-action="Details" asp-route-spaceId="@spaceId" method="get">
+            <div><label for="dashboard-period" class="form-label">Período de análise</label>
+                <input id="dashboard-period" name="periodo" type="month" class="form-control" required
+                       value="@data.Month.ToString("yyyy-MM", CultureInfo.InvariantCulture)"
+                       max="@forecast.Today.ToString("yyyy-MM", CultureInfo.InvariantCulture)"
+                       pattern="[0-9]{4}-[0-9]{2}" placeholder="AAAA-MM" aria-describedby="dashboard-period-hint" />
+                <span id="dashboard-period-hint" class="visually-hidden">Informe o mês até a data atual. Formato AAAA-MM.</span></div>
+            <button class="ui-button ui-button-quiet" type="submit">Aplicar mês</button>
+        </form>
+    </header>
+    @if (Model.Context.CanWrite)
+    {
+        <nav class="dashboard-shortcuts" aria-label="Novos lançamentos">
+            <a class="ui-button ui-button-primary" asp-controller="Movements" asp-action="Create" asp-route-spaceId="@spaceId"
+               asp-route-tipo="@((int)CashOperationKind.Expense)"><partial name="_Icon" model='"outgoing"' /> Nova despesa</a>
+            <a class="ui-button ui-button-quiet" asp-controller="Movements" asp-action="Create" asp-route-spaceId="@spaceId"
+               asp-route-tipo="@((int)CashOperationKind.Income)"><partial name="_Icon" model='"incoming"' /> Nova receita</a>
+            <a class="ui-button ui-button-quiet" asp-controller="Movements" asp-action="Create" asp-route-spaceId="@spaceId"
+               asp-route-tipo="@((int)CashOperationKind.Transfer)"><partial name="_Icon" model='"arrows"' /> Transferir</a>
+        </nav>
+    }
+
+    <section class="panel dashboard-position" aria-labelledby="dashboard-position-title">
+        <div class="dashboard-balance">
+            <header class="panel-heading"><div><h2 id="dashboard-position-title">Caixa e compromissos</h2>
+                <p>Posição atual de todas as contas do espaço.</p></div></header>
+            <dl class="dashboard-balance-values">
+                <div><dt>Saldo total disponível</dt>
+                    <dd class="financial-value @(data.Available < 0 ? "text-negative" : null)">@FinanceUi.Currency(data.Available)</dd>
+                    <dd class="dashboard-caption">
+                        @if (data.Reserved == 0) { <span>Caixa realizado até hoje</span> }
+                        else { <span>@FinanceUi.Currency(forecast.RealizedBalance) em caixa · @FinanceUi.Currency(data.Reserved) reservados para metas</span> }
+                    </dd></div>
+                <div><dt>Saldo previsto</dt>
+                    <dd class="financial-value @(forecast.Days[^1].Balance < 0 ? "text-negative" : null)">@FinanceUi.Currency(forecast.Days[^1].Balance)</dd>
+                    <dd class="dashboard-caption">@committed</dd></div>
+            </dl>
+            <a class="text-action" asp-controller="Projection" asp-action="Index" asp-route-spaceId="@spaceId">Ver projeção de saldo <partial name="_Icon" model='"forward"' /></a>
+        </div>
+        <dl class="dashboard-facts">
+            <div><dt>Contas pendentes</dt><dd class="financial-value">@data.Payables.Pending</dd><dd class="dashboard-caption">Despesas e tarifas em aberto</dd></div>
+            <div><dt>Contas atrasadas</dt><dd class="financial-value @(data.Payables.Late > 0 ? "text-negative" : null)">@data.Payables.Late</dd>
+                <dd class="dashboard-caption">Pendências vencidas antes de hoje</dd></div>
+            <div><dt>Faturas em aberto</dt><dd class="financial-value">@data.OpenInvoices</dd>
+                <dd class="dashboard-caption">@FinanceUi.Currency(data.OpenInvoiceAmount) em faturas com saldo a pagar</dd></div>
+            <div><dt>Limites disponíveis</dt><dd class="financial-value">@FinanceUi.Currency(data.RemainingLimits)</dd>
+                <dd class="dashboard-caption">Soma do limite disponível dos cartões</dd></div>
+            <div class="dashboard-facts-wide"><dt>Comprometimento financeiro futuro</dt>
+                <dd class="financial-value">@FinanceUi.Currency(data.Committed)</dd><dd class="dashboard-caption">Saídas previstas até @forecast.Through.ToString("dd/MM/yyyy")</dd></div>
+        </dl>
+    </section>
+    @if (forecast.ProcessingPending)
+    {
+        <p class="alert alert-warning" role="status">Ainda há recorrências a processar. A projeção e os compromissos exibidos são parciais.</p>
+    }
+
+    <section class="dashboard-section" aria-labelledby="dashboard-result-title">
+        <header class="dashboard-section-heading"><h2 id="dashboard-result-title">Resultado do mês</h2>
+            <p>@Model.SelectedLabel · receitas e despesas líquidas por competência.</p></header>
+        <dl class="panel dashboard-results">
+            <div><dt>Receitas mensais</dt><dd class="financial-value text-positive">@FinanceUi.Currency(selected.Income)</dd></div>
+            <div><dt>Despesas mensais</dt><dd class="financial-value">@FinanceUi.Currency(selected.Expense)</dd></div>
+            <div><dt>Resultado mensal</dt><dd class="financial-value @(selected.Net < 0 ? "text-negative" : "text-positive")">@FinanceUi.Currency(selected.Net)</dd></div>
+            <div><dt>Taxa de economia</dt><dd class="financial-value">@savings</dd>
+                <dd class="dashboard-caption">@(selected.SavingsRate is null ? "Requer receita líquida positiva" : "Resultado ÷ receitas líquidas")</dd></div>
+        </dl>
+    </section>
+
+    <section class="dashboard-section" aria-labelledby="dashboard-analysis-title">
+        <header class="dashboard-section-heading"><h2 id="dashboard-analysis-title">Análise financeira</h2></header>
+        <div class="dashboard-grid dashboard-grid-lead">
+            <partial name="_DashboardChart" model="Model.CashChart" />
+            <section class="panel dashboard-upcoming" aria-labelledby="dashboard-upcoming-title">
+                <header class="panel-heading"><div><h3 id="dashboard-upcoming-title">Próximos vencimentos</h3><p>De hoje até @forecast.Through.ToString("dd/MM/yyyy").</p></div></header>
+                @if (data.Upcoming.Count == 0) { <p class="dashboard-empty">Nenhum vencimento previsto no horizonte.</p> }
+                else
+                {
+                    <ul class="dashboard-list">
+                        @foreach (var item in data.Upcoming)
+                        {
+                            <li><div>
+                                @if (item.InvoiceId is { } invoice)
+                                {
+                                    <a asp-controller="Cards" asp-action="Invoice" asp-route-spaceId="@spaceId" asp-route-cardId="@item.CardId" asp-route-invoiceId="@invoice">@item.Label</a>
+                                }
+                                else if (item.CardId is { } cardId)
+                                {
+                                    <a asp-controller="Cards" asp-action="Details" asp-route-spaceId="@spaceId" asp-route-cardId="@cardId">@item.Label</a>
+                                }
+                                else
+                                {
+                                    <a asp-controller="Movements" asp-action="Details" asp-route-spaceId="@spaceId" asp-route-id="@item.OperationId">@item.Label</a>
+                                }
+                                <span class="catalog-secondary">@item.Date.ToString("dd/MM/yyyy") · @(item.Invoice ? "Fatura prevista" : item.DirectPayable < -item.Amount ? "Tarifa prevista" : "Despesa prevista")</span>
+                            </div><span class="financial-value">@FinanceUi.Currency(item.Payable)</span></li>
+                        }
+                    </ul>
+                }
+            </section>
+        </div>
+        <div class="dashboard-grid">
+            <partial name="_DashboardChart" model="Model.ComparisonChart" />
+            <partial name="_DashboardChart" model="Model.CategoriesChart" />
+            <partial name="_DashboardChart" model="Model.ExpenseChart" />
+            <partial name="_DashboardChart" model="Model.CommitmentsChart" />
+        </div>
+    </section>
+
+    <div class="dashboard-grid">
+        <section class="panel" aria-labelledby="dashboard-accounts-title">
+            <header class="panel-heading"><div><h2 id="dashboard-accounts-title">Contas e carteiras</h2><p>Saldos realizados até hoje.</p></div>
+                <a class="text-action" asp-controller="FinancialAccounts" asp-action="Index" asp-route-spaceId="@spaceId">Ver contas</a></header>
+            @if (data.Accounts.Count == 0) { <p class="dashboard-empty">Nenhuma conta ativa cadastrada.</p> }
+            else
+            {
+                <ul class="dashboard-list">
+                    @foreach (var account in data.Accounts)
+                    {
+                        <li><div><a asp-controller="FinancialAccounts" asp-action="Details" asp-route-spaceId="@spaceId" asp-route-id="@account.Id">@account.Name</a>
+                            <span class="catalog-secondary">@FinanceUi.Label(account.Kind) @if (account.Reserved > 0)
+                                { <span>· @FinanceUi.Currency(account.Available) livres</span> }</span></div>
+                            <span class="financial-value @(account.Balance < 0 ? "text-negative" : null)">@FinanceUi.Currency(account.Balance)</span></li>
+                    }
+                </ul>
+            }
+        </section>
+        <section class="panel" aria-labelledby="dashboard-cards-title">
+            <header class="panel-heading"><div><h2 id="dashboard-cards-title">Cartões de crédito</h2><p>Limite disponível após compras e pagamentos registrados.</p></div>
+                <a class="text-action" asp-controller="Cards" asp-action="Index" asp-route-spaceId="@spaceId">Ver cartões</a></header>
+            @if (data.Cards.Count == 0) { <p class="dashboard-empty">Nenhum cartão cadastrado.</p> }
+            else
+            {
+                <ul class="dashboard-list">
+                    @foreach (var card in data.Cards)
+                    {
+                        <li><div><a asp-controller="Cards" asp-action="Details" asp-route-spaceId="@spaceId" asp-route-cardId="@card.Card.Id">@card.Card.Name</a>
+                            <span class="catalog-secondary">Limite total de @FinanceUi.Currency(card.Card.Limit)</span></div>
+                            <span class="financial-value @(card.Available < 0 ? "text-negative" : null)">@FinanceUi.Currency(card.Available)</span></li>
+                    }
+                </ul>
+            }
+        </section>
+    </div>
+    <div class="dashboard-grid">
+        <section class="panel" aria-labelledby="dashboard-budgets-title">
+            <header class="panel-heading"><div><h2 id="dashboard-budgets-title">Orçamentos</h2><p>Limites de @Model.SelectedLabel.</p></div>
+                <a class="text-action" asp-controller="Budgets" asp-action="Index" asp-route-spaceId="@spaceId"
+                   asp-route-periodo="@PlanningUi.MonthInput(data.Month)">Ver orçamentos</a></header>
+            @if (data.Budgets.Count == 0) { <p class="dashboard-empty">Nenhum orçamento definido para este mês.</p> }
+            else
+            {
+                <div class="planning-summary">
+                    @foreach (var entry in data.Budgets)
+                    {
+                        <div><partial name="_Progress" model="PlanningUi.BudgetProgress(entry)" />
+                            <p class="dashboard-caption">@FinanceUi.Currency(entry.Usage.Realized) consumidos · @FinanceUi.Currency(entry.Usage.Committed) comprometidos</p></div>
+                    }
+                </div>
+            }
+        </section>
+        <section class="panel" aria-labelledby="dashboard-goals-title">
+            <header class="panel-heading"><div><h2 id="dashboard-goals-title">Metas financeiras</h2><p>Reservas atuais em metas ativas.</p></div>
+                <a class="text-action" asp-controller="Goals" asp-action="Index" asp-route-spaceId="@spaceId">Ver metas</a></header>
+            @if (data.Goals.Count == 0) { <p class="dashboard-empty">Nenhuma meta ativa.</p> }
+            else
+            {
+                <div class="planning-summary">
+                    @foreach (var item in data.Goals)
+                    {
+                        <div><partial name="_Progress" model="PlanningUi.GoalProgress(item)" /></div>
+                    }
+                </div>
+            }
+        </section>
+    </div>
+    <section class="panel movement-panel" aria-labelledby="dashboard-recent-title">
+        <header class="panel-heading"><div><h2 id="dashboard-recent-title">Últimas movimentações</h2><p>Movimentações realizadas no período, pela data efetiva.</p></div>
+            <a class="text-action" asp-controller="Movements" asp-action="Index" asp-route-spaceId="@spaceId" asp-route-situacao="@((int)CashStatus.Realized)"
+               asp-route-de="@data.Month.ToString("yyyy-MM-dd")" asp-route-ate="@data.PeriodEnd.ToString("yyyy-MM-dd")">Ver extrato</a></header>
+        @if (data.Recent.Count == 0) { <p class="dashboard-empty">Nenhuma movimentação realizada neste período.</p> }
+        else
+        {
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Últimas movimentações">
+                <table class="data-table catalog-table">
+                    <thead><tr><th scope="col">Movimentação</th><th scope="col">Data efetiva</th><th scope="col">Conta</th>
+                        <th scope="col" class="value-column">Impacto no caixa</th></tr></thead>
+                    <tbody>
+                        @foreach (var row in data.Recent)
+                        {
+                            <tr><th scope="row"><a asp-controller="Movements" asp-action="Details" asp-route-spaceId="@spaceId" asp-route-id="@row.Id">@row.Description</a>
+                                <span class="catalog-secondary">@FinanceUi.Label(row.Kind)</span></th>
+                                <td>@row.DisplayDate.ToString("dd/MM/yyyy")</td>
+                                <td>@row.AccountName @if (row.DestinationName is { } destination) { <span class="catalog-secondary">Para @destination</span> }</td>
+                                <td class="value-column financial-value @(row.CashImpact < 0 ? "text-negative" : null)">@FinanceUi.Currency(row.CashImpact)</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>
+
+@section Scripts {
+    <script src="~/lib/chartjs/chart.umd.min.js" asp-append-version="true" defer></script>
+    <script src="~/js/dashboard.js" asp-append-version="true" defer></script>
+}

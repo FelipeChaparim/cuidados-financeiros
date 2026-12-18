@@ -1,0 +1,16 @@
+@model PageNavigation
+<footer class="pagination-bar">
+    <p data-pagination-count data-first="@Model.FirstResult" data-count="@Model.Count" data-item-label="@Model.ItemLabel">@Model.FirstResult–@Model.LastResult de @Model.Count @Model.ItemLabel</p>
+    @if (Model.TotalPages > 1)
+    {
+        <nav aria-label="@Model.AccessibleName">
+            @for (var pageNumber = 1; pageNumber <= Model.TotalPages; pageNumber++)
+            {
+                <a href="@Model.UrlFor(pageNumber)"
+                   class="page-number" aria-label="Página @pageNumber" aria-current="@(pageNumber == Model.Page ? "page" : null)">
+                    @pageNumber
+                </a>
+            }
+        </nav>
+    }
+</footer>

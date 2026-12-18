@@ -1,0 +1,161 @@
+@using System.Globalization
+@model CalendarPage
+@{
+    Layout = "_WorkspaceLayout";
+    ViewData["Title"] = "Calendário financeiro";
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Calendar);
+    var data = Model.Calendar;
+    var spaceId = Model.Context.Id;
+    var period = PlanningUi.MonthInput(data.Month);
+    var view = Model.List ? "lista" : "mes";
+    var heading = data.Month.ToString("MMMM 'de' yyyy", CultureInfo.GetCultureInfo("pt-BR"));
+    var weekdays = new[] { "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom" };
+    var count = DateTime.DaysInMonth(data.Month.Year, data.Month.Month);
+    var offset = ((int)data.Month.DayOfWeek + 6) % 7;
+    var rows = (count + offset + 6) / 7;
+    var events = data.Events.ToLookup(row => row.Entry.Date);
+    var validParent = data.Categories.ToDictionary(category => category.Id, category => category.Name);
+}
+<div class="finance-dashboard">
+    <header class="page-intro dashboard-intro"><div><h1>Calendário financeiro</h1><p>@heading · @data.Space.Name</p></div>
+        <nav class="page-actions" aria-label="Visualização do calendário">
+            <a class="ui-button @(Model.List ? "ui-button-quiet" : "ui-button-primary")" asp-action="Index" asp-route-spaceId="@spaceId"
+               asp-route-periodo="@period" asp-route-visao="mes" asp-route-conta="@Model.AccountId" asp-route-categoria="@Model.CategoryId"
+               aria-current="@(Model.List ? null : "page")">Mês</a>
+            <a class="ui-button @(Model.List ? "ui-button-primary" : "ui-button-quiet")" asp-action="Index" asp-route-spaceId="@spaceId"
+               asp-route-periodo="@period" asp-route-visao="lista" asp-route-conta="@Model.AccountId" asp-route-categoria="@Model.CategoryId"
+               aria-current="@(Model.List ? "page" : null)">Lista</a>
+        </nav>
+    </header>
+    <section class="panel settings-panel">
+        <form class="calendar-filters" asp-action="Index" asp-route-spaceId="@spaceId" method="get">
+            <input name="visao" type="hidden" value="@view" />
+            <div><label class="form-label" for="cal-periodo">Mês</label>
+                <input id="cal-periodo" type="month" name="periodo" class="form-control" value="@period" placeholder="AAAA-MM" required /></div>
+            <div><label class="form-label" for="cal-conta">Conta</label>
+                <select id="cal-conta" name="conta" class="form-select"><option value="">Todas</option>
+                    @foreach (var account in data.Accounts)
+                    {
+                        <option value="@account.Id" selected="@(account.Id == Model.AccountId)">@account.Name@(account.Archived ? " · Arquivada" : "")</option>
+                    }
+                </select></div>
+            <div><label class="form-label" for="cal-categoria">Categoria</label>
+                <select id="cal-categoria" name="categoria" class="form-select"><option value="">Todas</option>
+                    @foreach (var group in data.Categories.GroupBy(category => category.Kind))
+                    {
+                        <optgroup label="@FinanceUi.Label(group.Key)">
+                            @foreach (var category in group)
+                            {
+                                <option value="@category.Id" selected="@(category.Id == Model.CategoryId)">@(category.ParentId is { } parent ? $"{validParent[parent]} / {category.Name}" : category.Name)</option>
+                            }
+                        </optgroup>
+                    }
+                </select></div>
+            <button class="ui-button ui-button-quiet" type="submit">Aplicar filtros</button>
+        </form>
+    </section>
+    @if (data.ProcessingPending)
+    {
+        <p class="alert alert-warning" role="status">Ainda há recorrências a processar. A agenda pode apresentar previsões parciais.</p>
+    }
+    @if (Model.CategoryId.HasValue)
+    {
+        <p class="form-text">O filtro inclui subcategorias. Faturas com itens na seleção aparecem com seu saldo integral.</p>
+    }
+    @if (data.Month > data.SimulatedThrough)
+    {
+        <p class="form-text">As estimativas de recorrências cobrem até @data.SimulatedThrough.ToString("dd/MM/yyyy"). Para este mês, aparecem os compromissos já registrados.</p>
+    }
+    <section class="panel movement-panel" aria-labelledby="calendar-month-title">
+        <header class="panel-heading">
+            <h2 id="calendar-month-title">@heading</h2>
+            <nav class="page-actions" aria-label="Navegação entre meses">
+                @if (data.Month > DateOnly.MinValue)
+                {
+                    <a class="icon-button" asp-action="Index" asp-route-spaceId="@spaceId" asp-route-periodo="@PlanningUi.MonthInput(data.Month.AddMonths(-1))"
+                       asp-route-visao="@view" asp-route-conta="@Model.AccountId" asp-route-categoria="@Model.CategoryId" aria-label="Mês anterior">
+                        <partial name="_Icon" model='"left"' />
+                    </a>
+                }
+                <a class="ui-button ui-button-quiet" asp-action="Index" asp-route-spaceId="@spaceId" asp-route-periodo="@PlanningUi.MonthInput(data.Today)"
+                   asp-route-visao="@view" asp-route-conta="@Model.AccountId" asp-route-categoria="@Model.CategoryId">Hoje</a>
+                @if (data.Month < CalendarQueries.LastSupportedMonth)
+                {
+                    <a class="icon-button" asp-action="Index" asp-route-spaceId="@spaceId" asp-route-periodo="@PlanningUi.MonthInput(data.Month.AddMonths(1))"
+                       asp-route-visao="@view" asp-route-conta="@Model.AccountId" asp-route-categoria="@Model.CategoryId" aria-label="Próximo mês">
+                        <partial name="_Icon" model='"right"' />
+                    </a>
+                }
+            </nav>
+        </header>
+        @if (Model.List)
+        {
+            @if (data.Events.Count == 0) { <p class="catalog-list-empty">Nenhum lançamento neste mês para os filtros selecionados.</p> }
+            else
+            {
+                @foreach (var day in events)
+                {
+                    <section class="calendar-list-day" id="dia-@day.Key.ToString("yyyy-MM-dd")">
+                        <h3>@day.Key.ToString("dddd, dd/MM", CultureInfo.GetCultureInfo("pt-BR"))</h3>
+                        <partial name="_CalendarEventTable" model="@(new CalendarEventTable(Model.Context, data.Today, day.ToArray(), $"Lançamentos de {day.Key:dd/MM/yyyy}"))" />
+                    </section>
+                }
+            }
+        }
+        else
+        {
+            <table class="calendar-grid">
+                <caption class="visually-hidden">Calendário de @heading</caption>
+                <thead><tr>@foreach (var weekday in weekdays) { <th scope="col">@weekday</th> }</tr></thead>
+                <tbody>
+                    @for (var week = 0; week < rows; week++)
+                    {
+                        <tr>
+                            @for (var column = 0; column < 7; column++)
+                            {
+                                var number = week * 7 + column - offset + 1;
+                                if (number < 1 || number > count) { <td class="calendar-outside"></td> }
+                                else
+                                {
+                                    var date = data.Month.AddDays(number - 1);
+                                    var day = events[date].ToArray();
+                                    var dayAnchor = $"dia-{date:yyyy-MM-dd}";
+                                    var hasLate = day.Any(row => row.IsLate(data.Today));
+                                    <td class="@(date == data.Today ? "calendar-today" : null)">
+                                        <time datetime="@date.ToString("yyyy-MM-dd")" aria-current="@(date == data.Today ? "date" : null)">@number</time>
+                                        @if (day.Length > 0)
+                                        {
+                                            <a class="calendar-count @(hasLate ? "calendar-late" : null)" asp-action="Index" asp-route-spaceId="@spaceId" asp-route-periodo="@period"
+                                               asp-route-visao="lista" asp-route-conta="@Model.AccountId" asp-route-categoria="@Model.CategoryId"
+                                               asp-fragment="@dayAnchor" aria-label="@($"{day.Length} registros em {date:dd/MM/yyyy}{(hasLate ? ", com atrasos" : "")}")">
+                                               @day.Length<span class="calendar-count-label"> @(day.Length == 1 ? "registro" : "registros")</span>
+                                            </a>
+                                            <ul class="calendar-previews">
+                                                @foreach (var row in day.Take(2))
+                                                {
+                                                    <li class="@(row.IsLate(data.Today) ? "calendar-late" : null)">
+                                                        @if (row.IsLate(data.Today)) { <span class="visually-hidden">Em atraso</span> }
+                                                        @row.Entry.Label
+                                                    </li>
+                                                }
+                                            </ul>
+                                        }
+                                    </td>
+                                }
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            @if (data.Events.Count == 0) { <p class="catalog-list-empty">Nenhum lançamento neste mês para os filtros selecionados.</p> }
+        }
+    </section>
+    <section class="panel movement-panel" aria-labelledby="calendar-late-title">
+        <header class="panel-heading"><div><h2 id="calendar-late-title">Em atraso</h2><p>Pendências anteriores a hoje, de qualquer mês, com o vencimento original.</p></div></header>
+        @if (data.Overdue.Count == 0) { <p class="catalog-list-empty">Nenhum lançamento em atraso para os filtros selecionados.</p> }
+        else
+        {
+            <partial name="_CalendarEventTable" model='@(new CalendarEventTable(Model.Context, data.Today, data.Overdue, "Lançamentos em atraso"))' />
+        }
+    </section>
+</div>

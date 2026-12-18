@@ -1,0 +1,53 @@
+@model AccountsPage
+@{
+    Layout = "_WorkspaceLayout";
+    ViewData["Title"] = "Contas e carteiras";
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Accounts);
+    var activeCount = Model.Accounts.Count(item => !item.Archived);
+    var createUrl = Model.Context.CanWrite ? Url.Action("Create", new { spaceId = Model.Context.Id }) : null;
+}
+<header class="page-intro">
+    <div><h1>Contas e carteiras</h1><p>Acompanhe os saldos e o histórico das suas contas.</p></div>
+    @if (createUrl is not null)
+    {
+        <a class="ui-button ui-button-primary" href="@createUrl"><partial name="_Icon" model='"plus"' /> Nova conta</a>
+    }
+</header>
+@if (Model.Accounts.Count == 0)
+{
+    <section class="panel">
+        <partial name="_EmptyState" model='@(new EmptyState("Nenhuma conta cadastrada",
+            "As contas e carteiras deste espaço aparecerão aqui.", "wallet", createUrl is null ? null : "Cadastrar conta", createUrl))' />
+    </section>
+}
+else
+{
+    <div class="metric-strip catalog-metrics">
+        <partial name="_MetricCard" model='@(new MetricCard("Saldo consolidado", FinanceUi.Currency(Model.Consolidated), "Contas e carteiras ativas", "wallet"))' />
+        <partial name="_MetricCard" model='@(new MetricCard("Contas ativas", activeCount.ToString(), "Com saldo disponível para consulta", "list"))' />
+    </div>
+    <section class="panel movement-panel" aria-labelledby="accounts-title">
+        <header class="panel-heading"><h2 id="accounts-title">Contas cadastradas</h2></header>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Tabela de contas cadastradas">
+            <table class="data-table catalog-table">
+                <thead><tr><th scope="col">Conta</th><th scope="col">Tipo e instituição</th><th scope="col">Situação</th><th scope="col" class="value-column">Saldo atual</th></tr></thead>
+                <tbody>
+                    @foreach (var account in Model.Accounts)
+                    {
+                        <tr>
+                            <th scope="row">
+                                <span class="catalog-identity">
+                                    <partial name="_FinanceMark" model="@(new FinanceMark(account.Color, account.Icon))" />
+                                    <a asp-action="Details" asp-route-spaceId="@Model.Context.Id" asp-route-id="@account.Id">@account.Name</a>
+                                </span>
+                            </th>
+                            <td>@FinanceUi.Label(account.Kind) @if (account.Institution is not null) { <span class="catalog-secondary">@account.Institution</span> }</td>
+                            <td><span class="catalog-badge @(account.Archived ? "" : "catalog-badge-active")">@(account.Archived ? "Arquivada" : "Ativa")</span></td>
+                            <td class="financial-value value-column @FinanceUi.BalanceTone(account.Balance)">@FinanceUi.Currency(account.Balance)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}

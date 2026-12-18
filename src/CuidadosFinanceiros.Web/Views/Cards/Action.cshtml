@@ -1,0 +1,55 @@
+@model CardActionPage
+@{
+    Layout = "_WorkspaceLayout";
+    var title = Model.Action switch
+    {
+        "pagar" => "Registrar pagamento integral",
+        "estornar-pagamento" => "Estornar pagamento",
+        "fechar" => "Fechar fatura",
+        "conta" => "Alterar conta sugerida",
+        "estornar" => "Registrar estorno da compra",
+        _ => Model.Form.ItemId is null ? "Cancelar parcelas abertas" : "Cancelar parcela"
+    };
+    ViewData["Title"] = title;
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Cards);
+    var spaceId = Model.Context.Id;
+    var cardId = Model.Card.Id;
+    var back = Model.IsInvoice ? Url.Action("Invoice", new { spaceId, cardId, invoiceId = Model.Id })
+        : Url.Action("Purchase", new { spaceId, cardId, purchaseId = Model.Id });
+}
+<header class="page-intro"><div><h1>@title</h1><p>@Model.Card.Name · @Model.Subtitle</p></div></header>
+<section class="panel settings-panel catalog-form">
+    <form asp-action="@(Model.IsInvoice ? "ExecuteInvoice" : "ExecutePurchase")" asp-route-spaceId="@spaceId" asp-route-cardId="@cardId"
+          asp-route-invoiceId="@(Model.IsInvoice ? Model.Id : null)" asp-route-purchaseId="@(Model.IsInvoice ? null : Model.Id)" asp-route-actionKey="@Model.Action" method="post" class="form-stack">
+        <partial name="_ValidationErrors" />
+        <input asp-for="Form.RequestKey" type="hidden" />
+        <input asp-for="Form.ItemId" type="hidden" />
+        <input asp-for="Form.PaymentOperationId" type="hidden" />
+        @if (Model.Action is "pagar" or "estornar" or "estornar-pagamento")
+        {
+            <div class="form-pair">
+                @if (Model.Action is "pagar" or "estornar")
+                { <div><label asp-for="Form.Amount" class="form-label"></label><input asp-for="Form.Amount" maxlength="30" class="form-control" readonly="@(Model.Action == "pagar")" required /></div> }
+                <div><label asp-for="Form.Date" class="form-label"></label><input asp-for="Form.Date" type="date" asp-format="{0:yyyy-MM-dd}" class="form-control" required /></div>
+            </div>
+        }
+        @if (Model.Action is "pagar" or "conta")
+        {
+            <div><label asp-for="Form.AccountId" class="form-label"></label>
+                <select asp-for="Form.AccountId" class="form-select">
+                    <option value="">@(Model.Action == "pagar" ? "Usar a conta sugerida" : "Sem conta sugerida")</option>
+                    @foreach (var account in Model.Accounts) { <option value="@account.Id">@account.Name</option> }
+                </select>
+            </div>
+        }
+        @if (!Model.IsInvoice)
+        {
+            <div><label asp-for="Form.Reason" class="form-label"></label><textarea asp-for="Form.Reason" rows="3" class="form-control" required></textarea></div>
+        }
+        @if (Model.Action == "fechar") { <p>Confirme o fechamento para congelar os itens e o total da fatura.</p> }
+        @if (Model.Action == "estornar") { <p>O crédito entra na primeira fatura aberta, preservando as faturas fechadas.</p> }
+        @if (Model.Action == "cancelar") { <p>O cancelamento alcança parcelas abertas sem estorno associado.</p> }
+        <div class="catalog-actions"><a class="ui-button ui-button-quiet" href="@back">Voltar</a>
+            <button class="ui-button ui-button-primary" type="submit">@title</button></div>
+    </form>
+</section>

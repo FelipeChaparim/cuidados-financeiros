@@ -1,0 +1,96 @@
+@model MovementEditor
+@{
+    Layout = "_WorkspaceLayout";
+    var create = Model.Id is null;
+    var title = create ? "Nova movimentação" : "Editar movimentação";
+    ViewData["Title"] = title;
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Movements);
+    var spaceId = Model.Context.Id;
+    var back = create ? Url.Action("Index", new { spaceId }) : Url.Action("Details", new { spaceId, id = Model.Id });
+}
+<header class="page-intro">
+    <div><h1>@title</h1>
+        @if (Model.ExistingStatus == CashStatus.Realized) { <p>A correção registra um estorno e um novo lançamento vinculado.</p> }
+        else { <p>Lançamentos pendentes entram no saldo quando são confirmados.</p> }
+    </div>
+</header>
+<section class="panel settings-panel catalog-form">
+    <form asp-action="@(create ? "Create" : "Edit")" asp-route-spaceId="@spaceId" asp-route-id="@Model.Id" method="post" class="form-stack"
+          data-entry-form data-existing-status="@((int?)Model.ExistingStatus)">
+        <partial name="_ValidationErrors" />
+        <input asp-for="Form.RequestKey" type="hidden" />
+        <input asp-for="Form.Version" type="hidden" />
+        <div class="form-pair">
+            <div>
+                <label asp-for="Form.Kind" class="form-label"></label>
+                <select asp-for="Form.Kind" class="form-select" data-entry-kind>
+                    @foreach (var kind in new[] { CashOperationKind.Expense, CashOperationKind.Income, CashOperationKind.Transfer, CashOperationKind.Adjustment })
+                    {
+                        if (kind != CashOperationKind.Adjustment || Model.ExistingStatus != CashStatus.Pending)
+                        { <option value="@((int)kind)">@FinanceUi.Label(kind)</option> }
+                    }
+                </select>
+            </div>
+            @if (create)
+            {
+                <div>
+                    <label asp-for="Form.Status" class="form-label"></label>
+                    <select asp-for="Form.Status" class="form-select" data-entry-status>
+                        <option value="1">Pendente</option><option value="2">Realizada</option>
+                    </select>
+                </div>
+            }
+        </div>
+        <div><label asp-for="Form.Description" class="form-label"></label><input asp-for="Form.Description" class="form-control" required /></div>
+        <div class="form-pair">
+            <div><label asp-for="Form.Amount" class="form-label"></label><input asp-for="Form.Amount" class="form-control" maxlength="30" placeholder="0,00" required /></div>
+            <div data-entry-fee><label asp-for="Form.Fee" class="form-label"></label><input asp-for="Form.Fee" class="form-control" maxlength="30" placeholder="0,00" /></div>
+        </div>
+        <div class="form-pair">
+            <div>
+                <label asp-for="Form.AccountId" class="form-label"></label>
+                <select asp-for="Form.AccountId" class="form-select" required>
+                    <option value="">Selecione</option>
+                    @foreach (var entry in Model.Options.Accounts.Where(a => !a.Archived || a.Id == Model.Form.AccountId))
+                    { <option value="@entry.Id">@entry.Name</option> }
+                </select>
+            </div>
+            <div data-entry-destination>
+                <label asp-for="Form.DestinationId" class="form-label"></label>
+                <select asp-for="Form.DestinationId" class="form-select">
+                    <option value="">Nenhuma</option>
+                    @foreach (var entry in Model.Options.Accounts.Where(a => !a.Archived || a.Id == Model.Form.DestinationId))
+                    { <option value="@entry.Id">@entry.Name</option> }
+                </select>
+            </div>
+        </div>
+        <div data-entry-category>
+            <label asp-for="Form.CategoryId" class="form-label"></label>
+            <select asp-for="Form.CategoryId" class="form-select">
+                <option value="">Nenhuma</option>
+                @foreach (var entry in Model.Options.Categories.Where(c => !c.Archived || c.Id == Model.Form.CategoryId))
+                {
+                    <option value="@entry.Id" data-category-kind="@((int)entry.Kind)">@(entry.ParentName is null ? entry.Name : $"{entry.ParentName} / {entry.Name}")</option>
+                }
+            </select>
+        </div>
+        <div class="form-pair">
+            <div><label asp-for="Form.Competence" class="form-label"></label><input asp-for="Form.Competence" type="date" asp-format="{0:yyyy-MM-dd}" class="form-control" required /></div>
+            <div><label asp-for="Form.DueDate" class="form-label"></label><input asp-for="Form.DueDate" type="date" asp-format="{0:yyyy-MM-dd}" class="form-control" /></div>
+        </div>
+        @if (Model.ExistingStatus != CashStatus.Pending)
+        {
+            <div data-entry-effective><label asp-for="Form.EffectiveDate" class="form-label"></label><input asp-for="Form.EffectiveDate" type="date" asp-format="{0:yyyy-MM-dd}" class="form-control" /></div>
+        }
+        <div><label asp-for="Form.Notes" class="form-label"></label><textarea asp-for="Form.Notes" class="form-control" rows="3"></textarea></div>
+        @if (create)
+        {
+            <div class="form-check"><input asp-for="Form.AllowSimilar" class="form-check-input" /><label asp-for="Form.AllowSimilar" class="form-check-label"></label></div>
+        }
+        <div class="catalog-actions">
+            <a class="ui-button ui-button-quiet" href="@back">Cancelar</a>
+            <button class="ui-button ui-button-primary" type="submit">@(create ? "Cadastrar movimentação" : "Salvar alterações")</button>
+        </div>
+    </form>
+</section>
+@section Scripts { <script src="~/js/movements.js" asp-append-version="true" defer></script> }

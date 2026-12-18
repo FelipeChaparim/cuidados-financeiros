@@ -1,0 +1,66 @@
+@model SpaceDetails
+@{
+    var active = WorkspaceNavigation.Find(Model.Section)!;
+    Layout = "_WorkspaceLayout";
+    ViewData["Title"] = active.Key == WorkspaceNavigation.Overview ? Model.Space.Name : active.Label;
+    ViewData["Workspace"] = new WorkspaceContext(active, Model.Space.Name, Model.Space.Id);
+    var role = SharingUi.Role(Model.Space.Role);
+    var canManage = SpaceMembership.RoleAllows(Model.Space.Role, SpacePermission.ManageAccess);
+}
+<header class="page-intro">
+    <div>
+        <h1>@(active.Key == WorkspaceNavigation.Overview ? Model.Space.Name : active.Label)</h1>
+        <p>@(active.Key == WorkspaceNavigation.Overview ? "Visão geral do seu espaço financeiro." : $"Espaço {Model.Space.Name}")</p>
+    </div>
+    @if (active.Key == WorkspaceNavigation.Overview)
+    {
+        <a class="ui-button ui-button-quiet" asp-action="Section" asp-route-spaceId="@Model.Space.Id" asp-route-section="configuracoes">
+            <partial name="_Icon" model='"settings"' /> Configurar espaço
+        </a>
+    }
+</header>
+@if (active.Key == "configuracoes")
+{
+    <section class="panel settings-panel">
+        <h2>Dados do espaço</h2>
+        <dl class="space-properties">
+            <div><dt>Tipo de espaço</dt><dd>@(Model.Space.Kind == SpaceKind.Personal ? "Pessoal" : "Familiar")</dd></div>
+            <div><dt>Seu acesso</dt><dd>@role</dd></div>
+        </dl>
+        @if (canManage)
+        {
+            <form asp-action="Rename" asp-route-spaceId="@Model.Space.Id" method="post" class="form-stack">
+                <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+                <div>
+                    <label asp-for="Rename.Name" class="form-label"></label>
+                    <input asp-for="Rename.Name" class="form-control" />
+                    <span asp-validation-for="Rename.Name" class="text-danger"></span>
+                </div>
+                <button type="submit" class="ui-button ui-button-primary">Salvar nome</button>
+            </form>
+        }
+    </section>
+    @if (canManage)
+    {
+        <section class="panel settings-panel">
+            <h2>Acesso e atividade</h2>
+            <div class="catalog-actions">
+                @if (!AccessMode.Enabled && Model.Space.Kind == SpaceKind.Family)
+                {
+                    <a class="ui-button ui-button-quiet" asp-controller="Sharing" asp-action="Index" asp-route-spaceId="@Model.Space.Id">Participantes e convites</a>
+                }
+                <a class="ui-button ui-button-quiet" asp-controller="Sharing" asp-action="History" asp-route-spaceId="@Model.Space.Id">Histórico do espaço</a>
+            </div>
+        </section>
+    }
+    <partial name="_ThemePreferences" />
+}
+else
+{
+    var demoUrl = DemoAccess.Enabled ? Url.Action("Index", "Demo", new { section = active.Key }) : null;
+    <section class="panel">
+        <partial name="_EmptyState" model='@(new EmptyState("Área financeira em preparação",
+            DemoAccess.Enabled ? "A demonstração permite explorar esta tela com dados fictícios." : "Esta área ainda não está disponível.",
+            active.Icon, DemoAccess.Enabled ? "Abrir demonstração" : null, demoUrl))' />
+    </section>
+}

@@ -1,0 +1,27 @@
+@model ProjectionEntryList
+<ul class="projection-entries">
+    @foreach (var entry in Model.Entries)
+    {
+        <li>
+            <div>
+                <partial name="_ProjectionEntryLink" model="@(new ProjectionEntryLink(Model.SpaceId, entry))" />
+                @if (Model.IncludeDate) { <span class="catalog-secondary">@entry.Date.ToString("dd/MM/yyyy")</span> }
+                @if (entry.Cash?.Simulated == true)
+                { <span class="catalog-secondary">Estimativa de recorrência</span> }
+                else if (entry.Cash?.SeriesId is not null)
+                { <span class="catalog-secondary">Recorrência prevista</span> }
+                @if (entry.Statement?.Installments is > 0)
+                { <span class="catalog-secondary">@FinanceUi.Currency(entry.Statement.Installments) em parcelas brutas</span> }
+                @if (entry.RecurringCardAmount > 0)
+                {
+                    <span class="catalog-secondary">@FinanceUi.Currency(entry.RecurringCardAmount) em compras recorrentes previstas</span>
+                    @if (entry.Statement is { } statement)
+                    { <partial name="_ProjectedRecurringCharges" model="@(new ProjectedRecurringCharges(Model.SpaceId, statement.RecurringCharges))" /> }
+                }
+                @if (entry.Cash?.Kind == CashOperationKind.Transfer)
+                { <span class="catalog-secondary">Transferência entre contas</span> }
+            </div>
+            <span class="financial-value @FinanceUi.BalanceTone(entry.Amount)">@FinanceUi.Currency(entry.Amount)</span>
+        </li>
+    }
+</ul>

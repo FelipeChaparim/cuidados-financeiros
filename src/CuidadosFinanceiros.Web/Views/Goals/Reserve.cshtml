@@ -1,0 +1,37 @@
+@model ReserveEditor
+@{
+    Layout = "_WorkspaceLayout";
+    var contributing = Model.ActionKey == "contribuir";
+    var title = contributing ? "Contribuir para a meta" : "Retirar da meta";
+    ViewData["Title"] = title;
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Goals);
+}
+<header class="page-intro"><div><h1>@title</h1><p>@Model.Goal.Name</p></div></header>
+<section class="panel settings-panel catalog-form">
+    <form class="form-stack" asp-action="ChangeReserve" asp-route-spaceId="@Model.Context.Id" asp-route-id="@Model.Goal.Id"
+          asp-route-actionKey="@Model.ActionKey" method="post">
+        <partial name="_ValidationErrors" />
+        <input asp-for="Form.RequestKey" type="hidden" />
+        <p>@(contributing ? "A contribuição reserva parte do saldo livre da conta." : "A retirada devolve o valor ao saldo livre da conta.")</p>
+        @if (Model.Accounts.Count == 0)
+        {
+            <p>@(contributing ? "Nenhuma conta tem saldo livre para contribuir." : "Esta meta está sem reservas para retirar.")</p>
+        }
+        else
+        {
+            <div><label asp-for="Form.AccountId" class="form-label"></label>
+                <select asp-for="Form.AccountId" class="form-select" required>
+                    <option value="">Selecione</option>
+                    @foreach (var account in Model.Accounts)
+                    { <option value="@account.Id">@account.Label · @FinanceUi.Currency(account.Available) @(contributing ? "livres" : "reservados nesta meta")</option> }
+                </select>
+            </div>
+            <div><label asp-for="Form.Amount" class="form-label"></label>
+                <input asp-for="Form.Amount" class="form-control" inputmode="decimal" maxlength="30" required /></div>
+        }
+        <div class="catalog-actions">
+            <a class="ui-button ui-button-quiet" asp-action="Details" asp-route-spaceId="@Model.Context.Id" asp-route-id="@Model.Goal.Id">Voltar</a>
+            @if (Model.Accounts.Count > 0) { <button class="ui-button ui-button-primary" type="submit">@title</button> }
+        </div>
+    </form>
+</section>

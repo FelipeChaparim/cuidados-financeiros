@@ -1,0 +1,35 @@
+@model ReportPeriodTable
+@{
+    var hasBudget = Model.Rows.Any(row => row.Budget.HasValue);
+}
+<section class="panel movement-panel">
+    <header class="panel-heading"><h2>@Model.Title</h2></header>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="@Model.Title">
+        <table class="data-table catalog-table">
+            <thead><tr><th scope="col">Período</th><th scope="col" class="value-column">Receitas</th>
+                <th scope="col" class="value-column">Despesas</th><th scope="col" class="value-column">Resultado</th>
+                <th scope="col" class="value-column">Receitas previstas</th><th scope="col" class="value-column">Despesas previstas</th>
+                <th scope="col" class="value-column">Taxa de economia</th><th scope="col" class="value-column">Comprometimento</th>
+                @if (hasBudget) { <th scope="col" class="value-column">Limite mensal</th> }
+                @if (Model.Cash) { <th scope="col" class="value-column">Variação de caixa</th> }
+            </tr></thead>
+            <tbody>
+                @foreach (var row in Model.Rows)
+                {
+                    <tr>
+                        <th scope="row">@(Model.Annual ? row.Period.Year.ToString() : DashboardPage.MonthLabel(row.Period))</th>
+                        <td class="value-column financial-value">@FinanceUi.Currency(row.Totals.Income)</td>
+                        <td class="value-column financial-value">@FinanceUi.Currency(row.Totals.Expense)</td>
+                        <td class="value-column financial-value">@FinanceUi.Currency(row.Totals.Net)</td>
+                        <td class="value-column financial-value">@FinanceUi.Currency(row.Totals.PlannedIncome)</td>
+                        <td class="value-column financial-value">@FinanceUi.Currency(row.Totals.PlannedExpense)</td>
+                        <td class="value-column">@(row.Totals.SavingsRate is { } savings ? PlanningUi.Percent(savings) : "—")</td>
+                        <td class="value-column">@(row.Totals.IncomeCommitment is { } ratio ? PlanningUi.Percent(ratio) : "—")</td>
+                        @if (hasBudget) { <td class="value-column financial-value">@(row.Budget is { } budget ? FinanceUi.Currency(budget) : "—")</td> }
+                        @if (Model.Cash) { <td class="value-column financial-value">@FinanceUi.Currency(row.Totals.CashFlow)</td> }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

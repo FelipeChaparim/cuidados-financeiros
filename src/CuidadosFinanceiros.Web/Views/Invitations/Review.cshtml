@@ -1,0 +1,36 @@
+@{
+    ViewData["Title"] = "Aceitar convite";
+    var unavailable = ViewData["InvitationUnavailable"] is true;
+}
+<section class="content-panel" data-invitation-review>
+    <h1 class="h2">Aceitar convite</h1>
+    @if (unavailable)
+    {
+        <p role="alert">Este convite está indisponível para sua conta. Confira se você entrou com o e-mail confirmado do convite ou solicite um novo link.</p>
+        <a class="ui-button ui-button-quiet" asp-controller="Spaces" asp-action="Index">Meus espaços</a>
+    }
+    else if (User.Identity?.IsAuthenticated == true)
+    {
+        <p>Use a conta com o e-mail confirmado indicado por quem criou o convite.</p>
+        <form asp-action="Accept" class="form-stack" method="post">
+            <div data-invitation-code-field>
+                <label for="invitation-code" class="form-label">Código do convite</label>
+                <input id="invitation-code" class="form-control" name="code" autocomplete="off" spellcheck="false"
+                       maxlength="@SpaceSharing.TokenLength" required data-invitation-code />
+                <p class="form-text">Se necessário, copie os caracteres depois de # no link recebido.</p>
+            </div>
+            <div><button type="submit" class="ui-button ui-button-primary">Aceitar convite</button></div>
+        </form>
+    }
+    else
+    {
+        <p>Entre com a conta vinculada ao e-mail do convite. Se precisar criar uma conta, confirme o e-mail e reabra o link recebido.</p>
+        <div class="catalog-actions">
+            <a class="ui-button ui-button-primary" asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Url.Action("Review", "Invitations")">Entrar</a>
+            <a class="ui-button ui-button-quiet" asp-controller="Account" asp-action="Register">Criar conta</a>
+        </div>
+    }
+</section>
+@section Scripts {
+    <script src="~/js/invitations.js" asp-append-version="true" defer></script>
+}

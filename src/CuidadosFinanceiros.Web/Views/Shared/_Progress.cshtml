@@ -1,0 +1,9 @@
+@model ProgressDisplay
+<div class="progress-item">
+    <div class="progress-caption">
+        <strong>@Model.Label</strong>
+        <span class="financial-value">@Model.Value</span>
+    </div>
+    <progress value="@Model.Percent" max="100" class="progress-track tone-@Model.Tone" aria-label="@Model.Label — @Model.Detail">@Model.Percent%</progress>
+    <p class="progress-detail">@Model.Detail</p>
+</div>

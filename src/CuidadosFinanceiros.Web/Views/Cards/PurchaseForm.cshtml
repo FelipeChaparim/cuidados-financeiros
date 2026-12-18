@@ -1,0 +1,30 @@
+@model PurchaseEditor
+@{
+    Layout = "_WorkspaceLayout";
+    ViewData["Title"] = "Registrar compra";
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Cards);
+}
+<header class="page-intro"><div><h1>Registrar compra</h1><p>@Model.Card.Name · As parcelas entram no orçamento pelo mês de vencimento.</p></div></header>
+<section class="panel settings-panel catalog-form">
+    <form asp-action="Buy" asp-route-spaceId="@Model.Context.Id" asp-route-cardId="@Model.Card.Id" method="post" class="form-stack">
+        <partial name="_ValidationErrors" />
+        <input asp-for="Form.RequestKey" type="hidden" />
+        <div><label asp-for="Form.Description" class="form-label"></label><input asp-for="Form.Description" class="form-control" required /></div>
+        <div><label asp-for="Form.CategoryId" class="form-label"></label>
+            <select asp-for="Form.CategoryId" class="form-select" required>
+                <option value="">Selecione</option>
+                @foreach (var category in Model.Categories)
+                { <option value="@category.Id">@(category.ParentName is null ? category.Name : $"{category.ParentName} / {category.Name}")</option> }
+            </select>
+        </div>
+        <div class="form-pair">
+            <div><label asp-for="Form.Date" class="form-label"></label>
+                <input asp-for="Form.Date" type="date" asp-format="{0:yyyy-MM-dd}" class="form-control" max="@Model.Today.ToString("yyyy-MM-dd")" required /></div>
+            <div><label asp-for="Form.Total" class="form-label"></label><input asp-for="Form.Total" maxlength="30" class="form-control" required /></div>
+            <div><label asp-for="Form.Installments" class="form-label"></label>
+                <input asp-for="Form.Installments" min="1" max="120" class="form-control" required /><small class="form-text">Use 1 para compra à vista.</small></div>
+        </div>
+        <div class="catalog-actions"><a class="ui-button ui-button-quiet" asp-action="Details" asp-route-spaceId="@Model.Context.Id" asp-route-cardId="@Model.Card.Id">Cancelar</a>
+            <button type="submit" class="ui-button ui-button-primary">Registrar compra</button></div>
+    </form>
+</section>

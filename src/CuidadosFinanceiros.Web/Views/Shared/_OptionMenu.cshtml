@@ -1,0 +1,14 @@
+@model OptionMenu
+<details class="filter-menu">
+    <summary class="ui-button ui-button-quiet">
+        <partial name="_Icon" model="Model.Icon" />
+        @Model.Label
+        <partial name="_Icon" model='"down"' />
+    </summary>
+    <ul class="filter-options" aria-label="@Model.AccessibleName">
+        @foreach (var option in Model.Options)
+        {
+            <li><a href="@option.Url" aria-current="@(option.Selected ? "true" : null)">@option.Label</a></li>
+        }
+    </ul>
+</details>

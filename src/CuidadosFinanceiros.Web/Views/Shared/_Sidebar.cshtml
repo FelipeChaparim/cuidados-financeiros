@@ -1,0 +1,51 @@
+@model WorkspaceContext
+<div class="sidebar-heading">
+    <partial name="_Brand" />
+    <button type="button" class="icon-button drawer-close" data-dialog-close aria-label="Fechar menu">
+        <partial name="_Icon" model='"close"' />
+    </button>
+</div>
+<nav class="workspace-nav" aria-label="Navegação do espaço">
+    @foreach (var group in WorkspaceNavigation.Links.Where(link => !Model.IsDemo || link.Key != WorkspaceNavigation.Projection)
+        .GroupBy(link => link.Group))
+    {
+        <div class="nav-group">
+            <p>@group.Key</p>
+            <ul>
+                @foreach (var link in group)
+                {
+                    var url = Model.IsDemo
+                        ? Url.Action("Index", "Demo", new { section = link.Key, periodo = Model.Period })
+                        : link.Key switch
+                        {
+                            WorkspaceNavigation.Overview => Url.Action("Details", "Spaces", new { spaceId = Model.SpaceId }),
+                            WorkspaceNavigation.Movements => Url.Action("Index", "Movements", new { spaceId = Model.SpaceId }),
+                            WorkspaceNavigation.Accounts => Url.Action("Index", "FinancialAccounts", new { spaceId = Model.SpaceId }),
+                            WorkspaceNavigation.Cards => Url.Action("Index", "Cards", new { spaceId = Model.SpaceId }),
+                            WorkspaceNavigation.Categories => Url.Action("Index", "Categories", new { spaceId = Model.SpaceId }),
+                            WorkspaceNavigation.Calendar => Url.Action("Index", "Calendar", new { spaceId = Model.SpaceId }),
+                            WorkspaceNavigation.Recurrences => Url.Action("Index", "Recurrences", new { spaceId = Model.SpaceId }),
+                            WorkspaceNavigation.Projection => Url.Action("Index", "Projection", new { spaceId = Model.SpaceId }),
+                            WorkspaceNavigation.Budgets => Url.Action("Index", "Budgets", new { spaceId = Model.SpaceId }),
+                            WorkspaceNavigation.Goals => Url.Action("Index", "Goals", new { spaceId = Model.SpaceId }),
+                            WorkspaceNavigation.Reports => Url.Action("Index", "Reports", new { spaceId = Model.SpaceId }),
+                            _ => Url.Action("Section", "Spaces", new { spaceId = Model.SpaceId, section = link.Key })
+                        };
+                    <li>
+                        <a href="@url" aria-current="@(link.Key == Model.Active.Key ? "page" : null)" title="@link.Label">
+                            <partial name="_Icon" model="link.Icon" />
+                            <span>@link.Label</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+</nav>
+<div class="sidebar-footer">
+    <span class="sidebar-avatar"><partial name="_Icon" model='"wallet"' /></span>
+    <div>
+        <strong>@Model.Name</strong>
+        <small>@(Model.IsDemo ? "Dados fictícios" : "Espaço financeiro")</small>
+    </div>
+</div>

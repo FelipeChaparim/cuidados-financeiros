@@ -1,0 +1,87 @@
+@model RecurrencePage
+@{
+    Layout = "_WorkspaceLayout";
+    var series = Model.Summary.Series;
+    var rule = Model.Summary.Rule;
+    var spaceId = Model.Context.Id;
+    ViewData["Title"] = rule.Description;
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Recurrences);
+}
+<a asp-action="Index" asp-route-spaceId="@spaceId" class="text-action catalog-back">← Todas as recorrências</a>
+<header class="page-intro">
+    <div><h1>@rule.Description</h1><p>@FinanceUi.Label(series.Kind)@(rule.Subscription ? " · Assinatura" : "") · @FinanceUi.Label(rule.Frequency) · @FinanceUi.Label(series.State)</p></div>
+    @if (Model.Context.CanWrite && series.State != RecurrenceState.Cancelled)
+    {
+        var target = series.State == RecurrenceState.Paused ? "reativar" : "pausar";
+        <div class="page-actions">
+            @if (Model.CanEditFuture)
+            {
+                <a class="ui-button ui-button-primary" asp-route="RecurrenceFuture" asp-route-spaceId="@spaceId" asp-route-id="@series.Id">Editar futuras</a>
+            }
+            <a class="ui-button ui-button-quiet" asp-action="State" asp-route-spaceId="@spaceId" asp-route-id="@series.Id" asp-route-target="@target">@(target == "reativar" ? "Reativar" : "Pausar")</a>
+            <a class="ui-button ui-button-quiet" asp-action="State" asp-route-spaceId="@spaceId" asp-route-id="@series.Id" asp-route-target="encerrar">Encerrar série</a>
+        </div>
+    }
+</header>
+<section class="panel movement-panel" aria-label="Ocorrências geradas">
+    <header class="panel-heading"><h2>Ocorrências geradas</h2></header>
+    @if (Model.Items.Count == 0)
+    {
+        <p class="catalog-list-empty">Ainda não há ocorrências dentro do horizonte processado.</p>
+    }
+    else
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Ocorrências geradas">
+            <table class="data-table catalog-table">
+                <thead><tr><th scope="col">Ocorrência</th><th scope="col">Data prevista</th><th scope="col">Situação</th><th scope="col" class="value-column">Valor</th><th scope="col">Ações</th></tr></thead>
+                <tbody>
+                    @foreach (var item in Model.Items)
+                    {
+                        var slot = item.Occurrence;
+                        <tr>
+                            <th scope="row">@(slot.Ordinal + 1)<span class="catalog-secondary">@(item.Cash?.Description ?? item.Rule.Description)</span></th>
+                            <td>@((item.Cash?.DueDate ?? slot.ExpectedDate).ToString("dd/MM/yyyy"))</td>
+                            <td><span class="catalog-badge">@item.Status</span></td>
+                            <td class="value-column financial-value">@FinanceUi.Currency(item.Cash?.Amount ?? item.Purchase?.Total ?? slot.Amount)</td>
+                            <td>
+                                @if (item.Cash is { } cash)
+                                {
+                                    <a class="text-action" asp-controller="Movements" asp-action="Details" asp-route-spaceId="@spaceId" asp-route-id="@cash.Id">Movimentação</a>
+                                    @if (Model.Context.CanWrite && cash.Status == CashStatus.Pending)
+                                    {
+                                        <a class="text-action catalog-secondary" asp-controller="Movements" asp-action="Review" asp-route-spaceId="@spaceId" asp-route-id="@cash.Id" asp-route-actionKey="confirmar">
+                                            @(cash.Kind == CashOperationKind.Income ? "Confirmar recebimento" : "Confirmar pagamento")
+                                        </a>
+                                    }
+                                }
+                                @if (slot.PurchaseId is { } purchase)
+                                {
+                                    <a class="text-action" asp-controller="Cards" asp-action="Purchase" asp-route-spaceId="@spaceId" asp-route-cardId="@item.Rule.CardId" asp-route-purchaseId="@purchase">Compra registrada</a>
+                                }
+                                @if (Model.Context.CanWrite && item.Editable)
+                                {
+                                    <a class="text-action catalog-secondary" asp-action="Occurrence" asp-route-spaceId="@spaceId" asp-route-id="@series.Id" asp-route-ordinal="@slot.Ordinal" asp-route-mode="editar">Editar esta</a>
+                                    <a class="text-action catalog-secondary" asp-action="Occurrence" asp-route-spaceId="@spaceId" asp-route-id="@series.Id" asp-route-ordinal="@slot.Ordinal" asp-route-mode="pular">Pular</a>
+                                    @if (item.Rule.CardId is not null)
+                                    {
+                                        <a class="text-action catalog-secondary" asp-action="Occurrence" asp-route-spaceId="@spaceId" asp-route-id="@series.Id" asp-route-ordinal="@slot.Ordinal" asp-route-mode="confirmar">Confirmar compra</a>
+                                    }
+                                }
+                                @if (Model.CanEditFuture && !slot.Suppressed && slot.ScheduledDate >= Model.Today)
+                                {
+                                    <a class="text-action catalog-secondary" asp-route="RecurrenceFuture" asp-route-spaceId="@spaceId" asp-route-id="@series.Id" asp-route-ordinal="@slot.Ordinal">Editar a partir desta</a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (Model.Count > Model.PageSize)
+        {
+            var pagination = new PageNavigation("Páginas de ocorrências", "ocorrências", Model.Page, Model.PageSize, Model.Count,
+                page => Url.Action("Details", new { spaceId, id = series.Id, pagina = page }));
+            <partial name="_Pagination" model="pagination" />
+        }
+    }
+</section>

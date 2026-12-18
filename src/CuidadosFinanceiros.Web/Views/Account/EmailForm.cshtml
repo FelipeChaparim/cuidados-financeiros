@@ -1,0 +1,20 @@
+@model EmailForm
+@{
+    var resend = ViewContext.RouteData.Values["action"]?.ToString() == "Resend";
+    var action = resend ? "Resend" : "Forgot";
+    var title = resend ? "Reenviar confirmação" : "Recuperar senha";
+    ViewData["Title"] = title;
+}
+<section class="content-panel">
+    <h1 class="h2">@title</h1>
+    <form asp-action="@action" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+        <div>
+            <label asp-for="Email" class="form-label"></label>
+            <input asp-for="Email" class="form-control" autocomplete="email" />
+            <span asp-validation-for="Email" class="text-danger"></span>
+        </div>
+        <button type="submit" class="btn btn-primary">Enviar instruções</button>
+    </form>
+    <a class="d-inline-block mt-3" asp-action="Login">Voltar para entrar</a>
+</section>

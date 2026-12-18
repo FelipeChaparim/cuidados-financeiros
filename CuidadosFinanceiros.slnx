@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CuidadosFinanceiros.Domain/CuidadosFinanceiros.Domain.csproj" />
+    <Project Path="src/CuidadosFinanceiros.Infrastructure/CuidadosFinanceiros.Infrastructure.csproj" />
+    <Project Path="src/CuidadosFinanceiros.Web/CuidadosFinanceiros.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CuidadosFinanceiros.UnitTests/CuidadosFinanceiros.UnitTests.csproj" />
+    <Project Path="tests/CuidadosFinanceiros.IntegrationTests/CuidadosFinanceiros.IntegrationTests.csproj" />
+  </Folder>
+</Solution>

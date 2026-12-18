@@ -1,0 +1,24 @@
+@model RecurrenceStateReview
+@{
+    Layout = "_WorkspaceLayout";
+    var (title, route, detail) = Model.Target switch
+    {
+        RecurrenceState.Paused => ("Pausar série", "pausar", "As previsões automáticas a partir de hoje serão suspensas. As ocorrências confirmadas e exceções manuais serão preservadas."),
+        RecurrenceState.Cancelled => ("Encerrar série", "encerrar", "As previsões automáticas a partir do início da suspensão ou de hoje serão canceladas. A série encerrada fica disponível no histórico."),
+        _ => ("Reativar série", "reativar", "As previsões serão retomadas no calendário original, incluindo as datas que passaram durante a pausa.")
+    };
+    ViewData["Title"] = title;
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Recurrences);
+}
+<header class="page-intro"><div><h1>@title</h1><p>@Model.Summary.Rule.Description</p></div></header>
+<section class="panel settings-panel catalog-form">
+    <form asp-action="SetState" asp-route-spaceId="@Model.Context.Id" asp-route-id="@Model.Summary.Series.Id" asp-route-target="@route" method="post" class="form-stack">
+        <partial name="_ValidationErrors" />
+        <input type="hidden" name="version" value="@Model.Version" />
+        <p>@detail</p>
+        <div class="catalog-actions">
+            <a asp-action="Details" asp-route-spaceId="@Model.Context.Id" asp-route-id="@Model.Summary.Series.Id" class="ui-button ui-button-quiet">Voltar</a>
+            <button type="submit" class="ui-button ui-button-primary">@title</button>
+        </div>
+    </form>
+</section>

@@ -1,0 +1,76 @@
+@model MovementPage
+@{
+    Layout = "_WorkspaceLayout";
+    var details = Model.Details;
+    var operation = details.Operation;
+    var row = details.Row;
+    var spaceId = Model.Context.Id;
+    var id = operation.Id;
+    ViewData["Title"] = operation.Description;
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Movements);
+}
+<a class="text-action catalog-back" asp-action="Index" asp-route-spaceId="@spaceId">← Todas as movimentações</a>
+<header class="page-intro">
+    <div><h1>@operation.Description</h1><p>@FinanceUi.Label(operation.Kind) · @(details.Corrected ? "Corrigida" : FinanceUi.Label(operation.Status))</p></div>
+    @if (Model.Context.CanWrite)
+    {
+        <div class="page-actions">
+            @if (details.CanEdit) { <a class="ui-button ui-button-quiet" asp-action="Edit" asp-route-spaceId="@spaceId" asp-route-id="@id">Editar</a> }
+            @if (operation.Status == CashStatus.Pending)
+            {
+                <a class="ui-button ui-button-quiet" asp-action="Review" asp-route-spaceId="@spaceId" asp-route-id="@id" asp-route-actionKey="cancelar">Cancelar lançamento</a>
+                <a class="ui-button ui-button-primary" asp-action="Review" asp-route-spaceId="@spaceId" asp-route-id="@id" asp-route-actionKey="confirmar">
+                    @(operation.Kind == CashOperationKind.Income ? "Confirmar recebimento" : operation.Kind == CashOperationKind.Expense ? "Confirmar pagamento" : "Confirmar transferência")
+                </a>
+            }
+            @if (details.CanReverse)
+            {
+                <a class="ui-button ui-button-quiet" asp-action="Review" asp-route-spaceId="@spaceId" asp-route-id="@id" asp-route-actionKey="estornar">Estornar</a>
+            }
+        </div>
+    }
+</header>
+<section class="panel settings-panel">
+    <h2>@FinanceUi.Currency(operation.Amount)</h2>
+    <dl class="space-properties">
+        <div><dt>Responsável pelo lançamento</dt><dd>@details.Author</dd></div>
+        <div><dt>Conta</dt><dd>@row.AccountName</dd></div>
+        @if (row.DestinationName is not null) { <div><dt>Destino</dt><dd>@row.DestinationName</dd></div> }
+        @if (row.CategoryName is not null) { <div><dt>Classificação</dt><dd>@(row.ParentName is null ? row.CategoryName : $"{row.ParentName} / {row.CategoryName}")</dd></div> }
+        @if (operation.Fee > 0) { <div><dt>Tarifa</dt><dd>@FinanceUi.Currency(operation.Fee)</dd></div> }
+        <div><dt>Competência</dt><dd>@operation.Competence.ToString("dd/MM/yyyy")</dd></div>
+        @if (operation.DueDate is { } due) { <div><dt>Vencimento</dt><dd>@due.ToString("dd/MM/yyyy")</dd></div> }
+        @if (operation.EffectiveDate is { } effective) { <div><dt>Data efetiva</dt><dd>@effective.ToString("dd/MM/yyyy")</dd></div> }
+        @if (operation.OriginalExpectedAmount is { } expected)
+        {
+            <div><dt>Valor previsto original</dt><dd>@FinanceUi.Currency(expected)</dd></div>
+            <div><dt>Vencimento original</dt><dd>@operation.OriginalDueDate?.ToString("dd/MM/yyyy")</dd></div>
+            <div><dt>Competência original</dt><dd>@operation.OriginalCompetence?.ToString("dd/MM/yyyy")</dd></div>
+        }
+    </dl>
+    @if (operation.Notes is not null) { <p class="catalog-reason">@operation.Notes</p> }
+</section>
+@if (details.Related.Count > 0)
+{
+    <section class="panel settings-panel">
+        <h2>Movimentações vinculadas</h2>
+        <ul class="catalog-list-empty">
+            @foreach (var related in details.Related)
+            { <li><a asp-action="Details" asp-route-spaceId="@spaceId" asp-route-id="@related.Id">@related.Description</a> · @FinanceUi.Currency(related.Amount)</li> }
+        </ul>
+    </section>
+}
+@if (details.Revisions.Count > 0)
+{
+    <section class="panel settings-panel">
+        <h2>Histórico de alterações</h2>
+        @foreach (var revision in details.Revisions)
+        {
+            <p>@SharingUi.Timestamp(revision.RecordedAt, Model.Context.Space.TimeZone) · @revision.Author · @revision.Action
+                · @revision.Previous.Description · @FinanceUi.Currency(revision.Previous.Amount)
+                · Competência @revision.Previous.Competence.ToString("dd/MM/yyyy")
+                @if (revision.Previous.DueDate is { } priorDue) { <span>· Vencimento @priorDue.ToString("dd/MM/yyyy")</span> }
+            </p>
+        }
+    </section>
+}

@@ -1,0 +1,71 @@
+@{
+    var workspace = (WorkspaceContext)ViewData["Workspace"]!;
+}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <partial name="_Head" />
+</head>
+<body class="workspace-body">
+    <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+    <div class="workspace-shell">
+        <aside class="workspace-sidebar">
+            <partial name="_Sidebar" model="workspace" />
+        </aside>
+        <div class="workspace-main">
+            <header class="workspace-header">
+                <div class="workspace-heading">
+                    <button type="button" class="icon-button drawer-trigger" data-dialog-open="workspace-menu" aria-controls="workspace-menu" aria-haspopup="dialog" aria-label="Abrir menu">
+                        <partial name="_Icon" model='"menu"' />
+                    </button>
+                    <span class="workspace-trail">
+                        <span>@workspace.Name</span>
+                        <partial name="_Icon" model='"right"' />
+                        <strong>@workspace.Active.Label</strong>
+                    </span>
+                    <a class="compact-brand" asp-controller="Home" asp-action="Index" aria-label="Cuidados Financeiros">
+                        <img src="~/icons/brand.svg" alt="" width="26" height="26" />
+                        <span>Cuidados</span>
+                    </a>
+                </div>
+                <div class="workspace-tools">
+                    @if (workspace.IsDemo)
+                    {
+                        <span class="demo-badge"><span aria-hidden="true"></span>Demonstração</span>
+                    }
+                    <partial name="_ThemeToggle" />
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <a class="ui-button ui-button-quiet spaces-link" asp-controller="Spaces" asp-action="Index">Meus espaços</a>
+                        <form asp-controller="Account" asp-action="Logout" method="post">
+                            <button class="icon-button" type="submit" aria-label="Sair" title="Sair">
+                                <partial name="_Icon" model='"logout"' />
+                            </button>
+                        </form>
+                    }
+                    else
+                    {
+                        <a class="ui-button ui-button-quiet" asp-controller="Account" asp-action="Login">Entrar</a>
+                    }
+                </div>
+            </header>
+            <main id="conteudo" class="workspace-content" tabindex="-1">
+                @RenderBody()
+            </main>
+        </div>
+    </div>
+    <dialog class="nav-drawer" id="workspace-menu" aria-label="Menu do espaço">
+        <div class="workspace-sidebar">
+            <partial name="_Sidebar" model="workspace" />
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <a class="ui-button ui-button-quiet drawer-spaces" asp-controller="Spaces" asp-action="Index">
+                    <partial name="_Icon" model='"wallet"' /> Meus espaços
+                </a>
+            }
+        </div>
+    </dialog>
+    @await RenderSectionAsync("Scripts", required: false)
+    <script src="~/js/interface.js" asp-append-version="true" defer></script>
+</body>
+</html>

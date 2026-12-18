@@ -1,0 +1,10 @@
+@model EmptyState
+<div class="empty-state">
+    <span class="metric-icon tone-neutral"><partial name="_Icon" model="Model.Icon" /></span>
+    <h2>@Model.Title</h2>
+    <p>@Model.Message</p>
+    @if (Model.Action is not null && Model.Url is not null)
+    {
+        <a class="ui-button ui-button-quiet" href="@Model.Url">@Model.Action</a>
+    }
+</div>

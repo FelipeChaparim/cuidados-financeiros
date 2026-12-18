@@ -1,0 +1,60 @@
+@using System.Text.Json
+@model DemoPage
+@{
+    var labelDays = new[] { 1, 6, 11, 16, 21, DateTime.DaysInMonth(2026, Model.Period.Month) };
+    var labels = labelDays.Select(day => $"{day:00} {Model.Period.ShortName}").ToArray();
+}
+<div class="metric-strip">
+    <partial name="_MetricCard" model='@(new MetricCard("Saldo realizado", DemoCatalog.Currency(Model.Period.Balance), "Em contas e carteiras", "wallet"))' />
+    <partial name="_MetricCard" model='@(new MetricCard("Receitas", DemoCatalog.Currency(Model.Period.Income), "Entradas no período", "incoming", "positive"))' />
+    <partial name="_MetricCard" model='@(new MetricCard("Despesas", DemoCatalog.Currency(Model.Period.Expenses), "Saídas no período", "outgoing", "negative"))' />
+</div>
+<div class="analysis-grid">
+    <section class="panel chart-panel">
+        <header class="panel-heading">
+            <div><h2>Evolução do saldo</h2><p>Saldo realizado no período</p></div>
+            <span class="chart-legend"><i aria-hidden="true"></i> Saldo</span>
+        </header>
+        <div class="chart-plot" data-demo-chart hidden>
+            <canvas aria-hidden="true" data-labels="@JsonSerializer.Serialize(labels)" data-values="@JsonSerializer.Serialize(Model.Period.Trend)"></canvas>
+        </div>
+        <details class="chart-data">
+            <summary>Ver dados em tabela</summary>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Tabela de evolução do saldo">
+                <table class="data-table compact-table">
+                    <thead><tr><th scope="col">Dia</th><th scope="col">Saldo realizado</th></tr></thead>
+                    <tbody>
+                        @for (var index = 0; index < labels.Length; index++)
+                        {
+                            <tr><td>@labels[index]</td><td class="financial-value">@DemoCatalog.Currency(Model.Period.Trend[index])</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    </section>
+    <section class="panel budget-panel">
+        <header class="panel-heading">
+            <div><h2>Orçamentos</h2><p>Uso por categoria</p></div>
+            <span class="panel-symbol"><partial name="_Icon" model='"pie"' /></span>
+        </header>
+        <div class="progress-stack">
+            @foreach (var budget in DemoCatalog.Budgets)
+            {
+                <partial name="_Progress" model="budget" />
+            }
+        </div>
+        <a class="text-action budget-link" asp-action="Index" asp-route-section="orcamentos" asp-route-periodo="@Model.Period.Key">
+            Ver orçamentos <partial name="_Icon" model='"forward"' />
+        </a>
+    </section>
+</div>
+<section class="panel movement-panel" aria-labelledby="recent-title">
+    <header class="panel-heading">
+        <div><h2 id="recent-title">Movimentações recentes</h2><p>Últimos lançamentos do período</p></div>
+        <a class="text-action" asp-action="Index" asp-route-section="movimentacoes" asp-route-periodo="@Model.Period.Key">
+            Ver todas <partial name="_Icon" model='"forward"' />
+        </a>
+    </header>
+    <partial name="_MovementTable" model="Model" />
+</section>

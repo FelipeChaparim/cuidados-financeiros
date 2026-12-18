@@ -1,0 +1,54 @@
+@model CalendarEventTable
+<div class="table-scroll" tabindex="0" role="region" aria-label="@Model.Label">
+    <table class="data-table catalog-table">
+        <thead><tr><th scope="col">Data</th><th scope="col">Lançamento</th><th scope="col">Conta</th><th scope="col">Situação</th>
+            <th scope="col" class="value-column">Impacto no caixa</th>
+            @if (Model.Context.CanWrite) { <th scope="col">Ações</th> }
+        </tr></thead>
+        <tbody>
+            @foreach (var row in Model.Items)
+            {
+                var item = row.Entry;
+                var overdue = row.IsLate(Model.Today);
+                var type = item.Invoice ? "Fatura" : item.Cash?.Kind is { } kind ? FinanceUi.Label(kind) : "Movimentação";
+                var state = row.Realized ? "Realizada" : overdue ? "Em atraso" : item.Cash?.Simulated == true || item.InvoiceId is null && item.Invoice
+                    ? "Estimada" : "Pendente";
+                <tr>
+                    <td><time datetime="@item.Date.ToString("yyyy-MM-dd")">@item.Date.ToString("dd/MM/yyyy")</time></td>
+                    <th scope="row"><partial name="_ProjectionEntryLink" model="@(new ProjectionEntryLink(Model.Context.Id, item))" />
+                        <span class="catalog-secondary">@type@(item.Cash?.SeriesId is not null || item.RecurringCardAmount > 0 ? " · Recorrência" : "")</span>
+                        @if (item.Statement is { } statement && statement.RecurringCharges.Count > 0)
+                        {
+                            <partial name="_ProjectedRecurringCharges" model="@(new ProjectedRecurringCharges(Model.Context.Id,
+                                statement.RecurringCharges, Model.Context.CanWrite ? Model.Today : null))" />
+                        }
+                    </th>
+                    <td>@row.Account</td>
+                    <td><span class="catalog-badge @(overdue ? "calendar-late" : null)">@state</span></td>
+                    <td class="value-column financial-value @FinanceUi.BalanceTone(item.Amount)">@FinanceUi.Currency(item.Amount)</td>
+                    @if (Model.Context.CanWrite)
+                    {
+                        <td>
+                            @if (!row.Realized && item.OperationId is { } operation)
+                            {
+                                var label = item.Cash?.Kind switch
+                                {
+                                    CashOperationKind.Income => "Confirmar recebimento",
+                                    CashOperationKind.Transfer => "Confirmar transferência",
+                                    _ => "Confirmar pagamento"
+                                };
+                                <a class="text-action" asp-controller="Movements" asp-action="Review" asp-route-spaceId="@Model.Context.Id"
+                                   asp-route-id="@operation" asp-route-actionKey="confirmar">@label</a>
+                            }
+                            else if (item.Statement?.CanPay == true)
+                            {
+                                <a class="text-action" asp-controller="Cards" asp-action="ReviewInvoice" asp-route-spaceId="@Model.Context.Id"
+                                   asp-route-cardId="@item.CardId" asp-route-invoiceId="@item.InvoiceId" asp-route-actionKey="pagar">Registrar quitação</a>
+                            }
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

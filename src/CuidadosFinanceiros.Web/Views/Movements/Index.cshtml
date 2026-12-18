@@ -1,0 +1,116 @@
+@model MovementsPage
+@{
+    Layout = "_WorkspaceLayout";
+    ViewData["Title"] = "Movimentações";
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Movements);
+    var spaceId = Model.Context.Id;
+}
+<header class="page-intro">
+    <div><h1>Movimentações</h1><p>Acompanhe lançamentos realizados, pendentes e cancelados.</p></div>
+    @if (Model.Context.CanWrite)
+    {
+        <a class="ui-button ui-button-primary" asp-action="Create" asp-route-spaceId="@spaceId"><partial name="_Icon" model='"plus"' /> Novo lançamento</a>
+    }
+</header>
+<section class="panel movement-panel" aria-label="Lista de movimentações">
+    <form asp-action="Index" asp-route-spaceId="@spaceId" method="get" class="filter-form" data-filter-form>
+        <partial name="_ValidationErrors" />
+        <div class="filter-search">
+            <label class="form-label" for="movement-search">Buscar</label>
+            <div class="input-icon"><partial name="_Icon" model='"search"' />
+                <input id="movement-search" type="search" class="form-control" name="busca" maxlength="80" value="@Model.Search.Text" placeholder="Descrição ou observações" />
+            </div>
+        </div>
+        <div>
+            <label class="form-label" for="movement-type">Tipo</label>
+            <select id="movement-type" class="form-select" name="tipo">
+                <option value="">Todos</option>
+                @foreach (var item in Enum.GetValues<CashOperationKind>().Where(i => i != CashOperationKind.Opening))
+                {
+                    <option value="@((int)item)" selected="@(Model.Search.Kind == item)">@FinanceUi.Label(item)</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="form-label" for="movement-status">Situação</label>
+            <select id="movement-status" class="form-select" name="situacao">
+                <option value="">Todas</option>
+                @foreach (var item in Enum.GetValues<CashStatus>())
+                {
+                    <option value="@((int)item)" selected="@(Model.Search.Status == item)">@FinanceUi.Label(item)</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="form-label" for="movement-account">Conta</label>
+            <select id="movement-account" class="form-select" name="conta">
+                <option value="">Todas</option>
+                @foreach (var item in Model.Options.Accounts)
+                {
+                    <option value="@item.Id" selected="@(Model.Search.AccountId == item.Id)">@item.Name</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="form-label" for="movement-category">Categoria</label>
+            <select id="movement-category" class="form-select" name="categoria">
+                <option value="">Todas</option>
+                @foreach (var item in Model.Options.Categories)
+                {
+                    <option value="@item.Id" selected="@(Model.Search.CategoryId == item.Id)">@(item.ParentName is null ? item.Name : $"{item.ParentName} / {item.Name}")</option>
+                }
+            </select>
+        </div>
+        <div><label class="form-label" for="movement-from">Data inicial</label>
+            <input id="movement-from" class="form-control" type="date" name="de" value="@Model.Search.From?.ToString("yyyy-MM-dd")" /></div>
+        <div><label class="form-label" for="movement-to">Data final</label>
+            <input id="movement-to" class="form-control" type="date" name="ate" value="@Model.Search.To?.ToString("yyyy-MM-dd")" /></div>
+        <div>
+            <label class="form-label" for="movement-order">Ordenar</label>
+            <select id="movement-order" class="form-select" name="ordem">
+                <option value="0" selected="@(Model.Search.Order == MovementOrder.Recent)">Mais recentes</option>
+                <option value="1" selected="@(Model.Search.Order == MovementOrder.Oldest)">Mais antigas</option>
+                <option value="2" selected="@(Model.Search.Order == MovementOrder.Highest)">Maior valor</option>
+                <option value="3" selected="@(Model.Search.Order == MovementOrder.Lowest)">Menor valor</option>
+                <option value="4" selected="@(Model.Search.Order == MovementOrder.Description)">Descrição</option>
+            </select>
+        </div>
+        <button class="ui-button ui-button-primary" type="submit">Aplicar filtros</button>
+        <a class="ui-button ui-button-quiet" asp-action="Index" asp-route-spaceId="@spaceId">Limpar</a>
+    </form>
+    @if (Model.List.Count == 0)
+    {
+        <partial name="_EmptyState" model='@(new EmptyState("Nenhuma movimentação encontrada", "Altere os filtros ou cadastre um lançamento.", "search"))' />
+    }
+    else
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Tabela de movimentações">
+            <table class="data-table catalog-table">
+                <thead><tr><th scope="col">Descrição</th><th scope="col">Conta e categoria</th><th scope="col">Data</th><th scope="col">Situação</th><th scope="col" class="value-column">Valor</th></tr></thead>
+                <tbody>
+                    @foreach (var row in Model.List.Rows)
+                    {
+                        <tr>
+                            <th scope="row"><a asp-action="Details" asp-route-spaceId="@spaceId" asp-route-id="@row.Id">@row.Description</a>
+                                <span class="catalog-secondary">@FinanceUi.Label(row.Kind)</span></th>
+                            <td>@row.AccountName @if (row.DestinationName is not null) { <span> → @row.DestinationName</span> }
+                                @if (row.CategoryName is not null)
+                                { <span class="catalog-secondary">@(row.ParentName is null ? row.CategoryName : $"{row.ParentName} / {row.CategoryName}")</span> }</td>
+                            <td>@row.DisplayDate.ToString("dd/MM/yyyy")</td>
+                            <td><span class="catalog-badge">@FinanceUi.Label(row.Status)</span></td>
+                            <td class="financial-value value-column @(row.Kind == CashOperationKind.Expense ? "text-negative" : row.Kind == CashOperationKind.Income ? "text-positive" : "")">
+                                @FinanceUi.Currency(row.Amount)
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        var pages = new PageNavigation("Páginas de movimentações", "movimentações", Model.List.Page, MovementQueries.PageSize,
+            Model.List.Count, page => Url.Action("Index", new { spaceId, pagina = page, busca = Model.Search.Text,
+                tipo = Model.Search.Kind, situacao = Model.Search.Status, conta = Model.Search.AccountId,
+                categoria = Model.Search.CategoryId, de = Model.Search.From?.ToString("yyyy-MM-dd"),
+                ate = Model.Search.To?.ToString("yyyy-MM-dd"), ordem = Model.Search.Order }));
+        <partial name="_Pagination" model="pages" />
+    }
+</section>

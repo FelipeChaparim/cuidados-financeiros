@@ -1,0 +1,37 @@
+@model GoalsPage
+@{
+    Layout = "_WorkspaceLayout";
+    ViewData["Title"] = "Metas financeiras";
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Goals);
+}
+<header class="page-intro">
+    <div><h1>Metas financeiras</h1><p>Reserve parte do saldo das suas contas para cada objetivo.</p></div>
+    @if (Model.Context.CanWrite)
+    {
+        <a class="ui-button ui-button-primary" asp-route="GoalNew" asp-route-spaceId="@Model.Context.Id">Nova meta</a>
+    }
+</header>
+@if (Model.Items.Count == 0)
+{
+    <section class="panel"><partial name="_EmptyState" model='@(new EmptyState("Nenhuma meta cadastrada", "Crie um objetivo e acompanhe suas contribuições.", "target"))' /></section>
+}
+else
+{
+    <div class="dashboard-grid">
+        @foreach (var item in Model.Items)
+        {
+            var goal = item.Goal;
+            <section class="panel settings-panel">
+                <header class="panel-heading"><div><h2><a asp-action="Details" asp-route-spaceId="@Model.Context.Id" asp-route-id="@goal.Id">@goal.Name</a></h2>
+                    <p>@(goal.ArchivedAt is not null ? "Arquivada" : $"Prioridade {FinanceUi.Label(goal.Priority).ToLowerInvariant()}")</p></div>
+                    @if (goal.Deadline is { } date) { <p>@date.ToString("dd/MM/yyyy")</p> }
+                </header>
+                <div class="planning-progress"><partial name="_Progress" model='@(PlanningUi.GoalProgress(item) with { Label = "Percentual concluído" })' /></div>
+                @if (goal.ArchivedAt is null && item.MonthlyRequired(Model.Today) is { } required)
+                {
+                    <p>@(goal.Deadline < Model.Today && required > 0 ? "Falta aportar" : "Valor mensal necessário") <strong>@FinanceUi.Currency(required)</strong></p>
+                }
+            </section>
+        }
+    </div>
+}

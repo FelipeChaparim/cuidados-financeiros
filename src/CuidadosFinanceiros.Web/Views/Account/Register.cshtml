@@ -1,0 +1,28 @@
+@model RegisterForm
+@{
+    ViewData["Title"] = "Criar conta";
+}
+<section class="content-panel">
+    <h1 class="h2">Criar conta</h1>
+    <form asp-action="Register" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+        <div>
+            <label asp-for="Email" class="form-label"></label>
+            <input asp-for="Email" class="form-control" autocomplete="email" />
+            <span asp-validation-for="Email" class="text-danger"></span>
+        </div>
+        <div>
+            <label asp-for="Password" class="form-label"></label>
+            <input asp-for="Password" class="form-control" autocomplete="new-password" aria-describedby="senha-instrucoes" />
+            <small id="senha-instrucoes" class="form-text">Use entre 12 e 128 caracteres.</small>
+            <span asp-validation-for="Password" class="text-danger d-block"></span>
+        </div>
+        <div>
+            <label asp-for="ConfirmPassword" class="form-label"></label>
+            <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" />
+            <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
+        </div>
+        <button type="submit" class="btn btn-primary">Criar conta</button>
+    </form>
+    <a class="d-inline-block mt-3" asp-action="Login">Já tenho conta</a>
+</section>

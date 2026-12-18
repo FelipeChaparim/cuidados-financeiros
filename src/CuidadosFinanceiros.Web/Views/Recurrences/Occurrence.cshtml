@@ -1,0 +1,31 @@
+@model OccurrenceEditor
+@{
+    Layout = "_WorkspaceLayout";
+    var slot = Model.Item.Occurrence;
+    var title = Model.Mode switch { "confirmar" => "Confirmar compra", "pular" => "Pular ocorrência", _ => "Editar ocorrência" };
+    ViewData["Title"] = title;
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Recurrences);
+}
+<header class="page-intro"><div><h1>@title</h1><p>@Model.Item.Rule.Description · ocorrência @(slot.Ordinal + 1)</p></div></header>
+<section class="panel settings-panel catalog-form">
+    <form asp-action="UpdateOccurrence" asp-route-spaceId="@Model.Context.Id" asp-route-id="@slot.SeriesId" asp-route-ordinal="@slot.Ordinal" asp-route-mode="@Model.Mode" method="post" class="form-stack">
+        <partial name="_ValidationErrors" />
+        <input asp-for="Form.Version" type="hidden" />
+        @if (Model.Mode == "pular")
+        {
+            <p>A previsão desta ocorrência será cancelada e sairá da projeção.</p>
+        }
+        else
+        {
+            @if (Model.Mode == "confirmar") { <p>A compra registrada entra no ciclo aberto do cartão. O pagamento da fatura é registrado separadamente.</p> }
+            <div class="form-pair">
+                <div><label asp-for="Form.Amount" class="form-label"></label><input asp-for="Form.Amount" inputmode="decimal" maxlength="30" class="form-control" required /></div>
+                <div><label asp-for="Form.Date" class="form-label"></label><input asp-for="Form.Date" asp-format="{0:yyyy-MM-dd}" type="date" max="@(Model.Mode == "confirmar" ? Model.Today.ToString("yyyy-MM-dd") : null)" class="form-control" required /></div>
+            </div>
+        }
+        <div class="catalog-actions">
+            <a asp-action="Details" asp-route-spaceId="@Model.Context.Id" asp-route-id="@slot.SeriesId" class="ui-button ui-button-quiet">Voltar</a>
+            <button type="submit" class="ui-button ui-button-primary">@title</button>
+        </div>
+    </form>
+</section>

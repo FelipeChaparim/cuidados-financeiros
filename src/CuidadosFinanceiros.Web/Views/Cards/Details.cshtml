@@ -1,0 +1,95 @@
+@model CardPage
+@{
+    Layout = "_WorkspaceLayout";
+    var details = Model.Details;
+    var card = details.Summary.Card;
+    var spaceId = Model.Context.Id;
+    var cardId = card.Id;
+    var current = details.Invoices.SingleOrDefault(i => i.Close == details.CurrentCycle.Close);
+    var future = details.Invoices.Where(i => i.Close > details.CurrentCycle.Close).ToArray();
+    var previous = details.Invoices.Where(i => i.Close < details.CurrentCycle.Close).OrderByDescending(i => i.Close).ToArray();
+    ViewData["Title"] = card.Name;
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Cards);
+}
+<a class="text-action catalog-back" asp-action="Index" asp-route-spaceId="@spaceId">← Todos os cartões</a>
+<header class="page-intro">
+    <div><div class="catalog-identity"><partial name="_FinanceMark" model="@(new FinanceMark(card.Color, FinanceIcon.Card))" /><h1>@card.Name</h1></div>
+        <p>@FinanceUi.Label(card.Brand) @if (card.LastFour is { } last) { <span>· final @last</span> } · Fechamento dia @card.CloseDay · Vencimento dia @card.DueDay</p>
+    </div>
+    @if (Model.Context.CanWrite)
+    {
+        <div class="page-actions">
+            <a class="ui-button ui-button-quiet" asp-action="Editor" asp-route-spaceId="@spaceId" asp-route-cardId="@cardId">Editar cartão</a>
+            <a class="ui-button ui-button-primary" asp-action="NewPurchase" asp-route-spaceId="@spaceId" asp-route-cardId="@cardId">Registrar compra</a>
+        </div>
+    }
+</header>
+<div class="metric-strip catalog-metrics">
+    <partial name="_MetricCard" model='@(new MetricCard("Limite total", FinanceUi.Currency(card.Limit), "Limite informado", "card"))' />
+    <partial name="_MetricCard" model='@(new MetricCard("Limite disponível", FinanceUi.Currency(details.Summary.Available),
+        details.Summary.Credit > 0 ? $"Crédito adicional {FinanceUi.Currency(details.Summary.Credit)}" : "Após compras e pagamentos registrados", "wallet"))' />
+    <partial name="_MetricCard" model='@(new MetricCard("Fatura atual", FinanceUi.Currency(current?.Outstanding ?? 0),
+        $"Vencimento em {details.CurrentCycle.Due:dd/MM/yyyy}", "calendar"))' />
+</div>
+<div class="catalog-group-list">
+    <partial name="_CardRecurringForecasts" model="details.RecurringForecasts" />
+    @foreach (var group in new (string Name, IReadOnlyList<InvoiceSummary> Rows)[]
+    {
+        ("Fatura atual", current is null ? [] : [current]), ("Faturas futuras", future), ("Histórico de faturas", previous)
+    })
+    {
+        <section class="panel movement-panel">
+            <header class="panel-heading"><h2>@group.Name</h2></header>
+            @if (group.Rows.Count == 0) { <p class="catalog-list-empty">Nenhuma fatura nesta seção.</p> }
+            else
+            {
+                <div class="table-scroll" tabindex="0" role="region" aria-label="@group.Name">
+                    <table class="data-table catalog-table">
+                        <thead><tr><th scope="col">Vencimento</th><th scope="col">Fechamento</th><th scope="col">Situação</th><th scope="col" class="value-column">Total</th></tr></thead>
+                        <tbody>
+                            @foreach (var item in group.Rows)
+                            {
+                                <tr><th scope="row"><a asp-action="Invoice" asp-route-spaceId="@spaceId" asp-route-cardId="@cardId" asp-route-invoiceId="@item.Id">@item.Due.ToString("dd/MM/yyyy")</a></th>
+                                    <td>@item.Close.ToString("dd/MM/yyyy")</td><td><span class="catalog-badge">@item.Status(Model.Today)</span></td>
+                                    <td class="value-column financial-value">@FinanceUi.Currency(item.Total)</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+    <section class="panel movement-panel" aria-label="Comprometimento mensal">
+        <header class="panel-heading"><div><h2>Comprometimento mensal</h2><p>Parcelas e estornos pelo mês de vencimento, por categoria.</p></div></header>
+        @if (details.Commitments.Count == 0) { <p class="catalog-list-empty">Nenhuma parcela compromete o orçamento.</p> }
+        else
+        {
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Detalhamento por mês de vencimento">
+                <table class="data-table catalog-table">
+                    <thead><tr><th scope="col">Mês de vencimento</th><th scope="col">Categoria</th><th scope="col" class="value-column">Valor líquido</th></tr></thead>
+                    <tbody>@foreach (var item in details.Commitments)
+                        { <tr><th scope="row">@item.Month.ToString("MM/yyyy")</th><td>@item.Category</td><td class="value-column financial-value">@FinanceUi.Currency(item.Amount)</td></tr> }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+    <section class="panel movement-panel" aria-label="Compras registradas">
+        <header class="panel-heading"><h2>Compras registradas</h2></header>
+        @if (details.Purchases.Count == 0) { <p class="catalog-list-empty">Nenhuma compra registrada neste cartão.</p> }
+        else
+        {
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Tabela de compras do cartão">
+                <table class="data-table catalog-table">
+                    <thead><tr><th scope="col">Compra</th><th scope="col">Data original</th><th scope="col">Parcelas</th><th scope="col" class="value-column">Total original</th></tr></thead>
+                    <tbody>@foreach (var item in details.Purchases)
+                        {
+                            <tr><th scope="row"><a asp-action="Purchase" asp-route-spaceId="@spaceId" asp-route-cardId="@cardId" asp-route-purchaseId="@item.Id">@item.Description</a></th>
+                                <td>@item.PurchaseDate.ToString("dd/MM/yyyy")</td><td>@item.InstallmentCount</td><td class="value-column financial-value">@FinanceUi.Currency(item.Total)</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>

@@ -1,0 +1,75 @@
+@model ReportPage
+@{
+    var filter = Model.Data.Filter;
+    var spaceId = Model.Context.Id;
+    var dateFrom = filter.From!.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    var dateTo = filter.To!.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    var groups = Model.Data.Options.Categories.ToLookup(category => category.ParentId);
+}
+<section class="panel settings-panel" aria-label="Filtros e exportação">
+    <form class="form-stack" asp-action="Index" asp-route-spaceId="@spaceId" method="get">
+        <div class="calendar-filters">
+            <div><label class="form-label" for="report-from">De</label>
+                <input class="form-control" type="date" id="report-from" name="de" value="@dateFrom" required /></div>
+            <div><label class="form-label" for="report-to">Até</label>
+                <input class="form-control" type="date" id="report-to" name="ate" value="@dateTo" required /></div>
+            <div><label class="form-label" for="report-basis">Regime</label>
+                <select class="form-select" id="report-basis" name="regime">
+                    @foreach (var basis in Enum.GetValues<AccountingBasis>())
+                    { <option value="@((int)basis)" selected="@(basis == filter.Basis)">@FinanceUi.Label(basis)</option> }
+                </select></div>
+            <div><label class="form-label" for="report-account">Conta</label>
+                <select class="form-select" id="report-account" name="conta">
+                    <option value="">Todas as contas</option>
+                    @foreach (var account in Model.Data.Options.Accounts)
+                    { <option value="@account.Id" selected="@(account.Id == filter.AccountId)">@account.Name@(account.Archived ? " · Arquivada" : "")</option> }
+                </select></div>
+            <div><label class="form-label" for="report-card">Cartão</label>
+                <select class="form-select" id="report-card" name="cartao">
+                    <option value="">Todos os cartões</option>
+                    @foreach (var card in Model.Data.Options.Cards)
+                    { <option value="@card.Id" selected="@(card.Id == filter.CardId)">@card.Name</option> }
+                </select></div>
+            <div><label class="form-label" for="report-category">Categoria ou subcategoria</label>
+                <select class="form-select" id="report-category" name="categoria">
+                    <option value="">Todas as categorias</option>
+                    @foreach (var root in groups[null])
+                    {
+                        <option value="@root.Id" selected="@(root.Id == filter.CategoryId)">@root.Name</option>
+                        @foreach (var child in groups[root.Id])
+                        { <option value="@child.Id" selected="@(child.Id == filter.CategoryId)">@root.Name / @child.Name</option> }
+                    }
+                </select></div>
+            <div><label class="form-label" for="report-status">Situação</label>
+                <select class="form-select" id="report-status" name="situacao">
+                    <option value="">Todas as situações</option>
+                    @foreach (var status in Enum.GetValues<CashStatus>())
+                    { <option value="@((int)status)" selected="@(status == filter.Status)">@FinanceUi.Label(status)</option> }
+                </select></div>
+            <div><label class="form-label" for="report-kind">Tipo de movimentação</label>
+                <select class="form-select" id="report-kind" name="tipo">
+                    <option value="">Todos os tipos</option>
+                    @foreach (var kind in Enum.GetValues<CashOperationKind>())
+                    { <option value="@((int)kind)" selected="@(kind == filter.Kind)">@FinanceUi.Label(kind)</option> }
+                </select></div>
+        </div>
+        <div class="catalog-actions">
+            <button type="submit" class="ui-button">Aplicar filtros</button>
+            <a class="ui-button ui-button-quiet" asp-action="Index" asp-route-spaceId="@spaceId">Limpar filtros</a>
+        </div>
+        <details class="chart-data">
+            <summary>Exportar com estes filtros</summary>
+            <div class="calendar-filters">
+                <div><label class="form-label" for="report-export">Tabela para CSV</label>
+                    <select class="form-select" id="report-export" name="aba">
+                        @foreach (var section in Enum.GetValues<ReportExportSection>())
+                        { <option value="@((int)section)">@FinanceUi.Label(section)</option> }
+                    </select></div>
+                <div class="catalog-actions">
+                    <button type="submit" class="ui-button ui-button-quiet" asp-action="Csv" asp-route-spaceId="@spaceId">Baixar CSV</button>
+                    <button type="submit" class="ui-button ui-button-quiet" asp-action="Excel" asp-route-spaceId="@spaceId">Baixar Excel completo</button>
+                </div>
+            </div>
+        </details>
+    </form>
+</section>

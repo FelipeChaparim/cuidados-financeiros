@@ -1,0 +1,7 @@
+@model DemoPage
+@{
+    var options = DemoCatalog.Periods.Select(period => new MenuOption(period.Label,
+        Url.Action("Index", "Demo", new { section = Model.Section.Key, periodo = period.Key, busca = Model.Search, tipo = Model.Kind }),
+        period.Key == Model.Period.Key)).ToArray();
+}
+<partial name="_OptionMenu" model='@(new OptionMenu(Model.Period.Label, "Período", "calendar", options))' />

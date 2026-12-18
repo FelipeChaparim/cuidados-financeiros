@@ -1,0 +1,131 @@
+@model SharingPage
+@{
+    var data = Model.Data;
+    var spaceId = data.Space.Id;
+    var zone = data.Space.TimeZone;
+    Layout = "_WorkspaceLayout";
+    ViewData["Title"] = "Participantes e convites";
+    ViewData["Workspace"] = new WorkspaceContext(WorkspaceNavigation.Find("configuracoes")!, data.Space.Name, spaceId);
+}
+<div class="finance-dashboard">
+    <header class="page-intro dashboard-intro">
+        <div><h1>Participantes e convites</h1><p>@data.Space.Name</p></div>
+        <div class="catalog-actions">
+            <a class="ui-button ui-button-quiet" asp-controller="Spaces" asp-action="Section" asp-route-spaceId="@spaceId" asp-route-section="configuracoes">Configurações</a>
+            <a class="ui-button ui-button-quiet" asp-action="History" asp-route-spaceId="@spaceId">Histórico</a>
+        </div>
+    </header>
+    <section class="panel settings-panel">
+        <h2>Convidar participante</h2>
+        <p>O link vale por sete dias e só pode ser aceito pela conta com o e-mail confirmado informado aqui.</p>
+        @if (Model.Link is not null)
+        {
+            <div class="alert alert-success" data-invitation-share>
+                <label for="new-invitation-link" class="form-label">Link do convite</label>
+                <input id="new-invitation-link" class="form-control" value="@Model.Link" readonly data-invitation-link />
+                <p class="form-text">Copie e envie o link ao destinatário. Ele aparece apenas nesta tela.</p>
+                <button type="button" class="ui-button ui-button-quiet" hidden data-invitation-copy>Copiar link</button>
+                <span role="status" data-invitation-status></span>
+            </div>
+        }
+        <form class="form-stack" asp-action="Invite" asp-route-spaceId="@spaceId" method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+            <div class="calendar-filters">
+                <div>
+                    <label asp-for="Invitation.Email" class="form-label"></label>
+                    <input asp-for="Invitation.Email" type="email" class="form-control" required />
+                    <span asp-validation-for="Invitation.Email" class="text-danger"></span>
+                </div>
+                <div>
+                    <label asp-for="Invitation.DisplayName" class="form-label"></label>
+                    <input asp-for="Invitation.DisplayName" class="form-control" />
+                    <span asp-validation-for="Invitation.DisplayName" class="text-danger"></span>
+                </div>
+                <div>
+                    <label asp-for="Invitation.Role" class="form-label"></label>
+                    <select asp-for="Invitation.Role" class="form-select">
+                        <option value="@((int)SpaceRole.Reader)">Visualizador</option>
+                        <option value="@((int)SpaceRole.Editor)">Editor</option>
+                    </select>
+                </div>
+            </div>
+            <div><button type="submit" class="ui-button ui-button-primary">Gerar link de convite</button></div>
+        </form>
+    </section>
+    <section class="panel settings-panel">
+        <h2>Convites pendentes</h2>
+        @if (data.Invitations.Count == 0)
+        {
+            <p>Você pode revogar um convite enquanto ele estiver pendente.</p>
+        }
+        else
+        {
+            <ul class="list-group list-group-flush">
+                @foreach (var invitation in data.Invitations)
+                {
+                    <li class="list-group-item px-0 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <div><strong>@(invitation.Name ?? invitation.Recipient)</strong>
+                            <span class="d-block text-body-secondary">@SharingUi.Role(invitation.Role) · Expira em @SharingUi.Timestamp(invitation.Expires, zone)</span>
+                        </div>
+                        <form asp-action="RevokeInvitation" asp-route-spaceId="@spaceId" asp-route-id="@invitation.Id" method="post">
+                            <button class="ui-button ui-button-quiet" type="submit">Revogar convite<span class="visually-hidden"> de @(invitation.Name ?? invitation.Recipient)</span></button>
+                        </form>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+    <section class="panel settings-panel">
+        <h2>Participantes</h2>
+        <ul class="list-group list-group-flush">
+            @foreach (var participant in data.Participants)
+            {
+                <li class="list-group-item px-0">
+                    <strong>@participant.Name</strong>
+                    <span class="d-block text-body-secondary">
+                        @SharingUi.Role(participant.Role)
+                        @if (participant.Revoked is { } revoked)
+                        { <span> · Removido em @SharingUi.Timestamp(revoked, zone)</span> }
+                        else
+                        { <span> · Desde @SharingUi.Timestamp(participant.Joined, zone)</span> }
+                    </span>
+                    @if (participant.Active && participant.Role != SpaceRole.Owner)
+                    {
+                        <details class="chart-data">
+                            <summary>Gerenciar<span class="visually-hidden"> @participant.Name</span></summary>
+                            <div class="form-stack">
+                                <form class="calendar-filters" asp-action="ChangeRole" asp-route-spaceId="@spaceId" asp-route-id="@participant.Id" method="post">
+                                    <div>
+                                        <label class="form-label" for="role-@participant.Id">Permissão</label>
+                                        <select class="form-select" name="role" id="role-@participant.Id">
+                                            <option value="@((int)SpaceRole.Reader)" selected="@(participant.Role == SpaceRole.Reader)">Visualizador</option>
+                                            <option value="@((int)SpaceRole.Editor)" selected="@(participant.Role == SpaceRole.Editor)">Editor</option>
+                                        </select>
+                                    </div>
+                                    <button class="ui-button ui-button-quiet" type="submit">Salvar permissão</button>
+                                </form>
+                                <form class="catalog-actions" asp-action="Remove" asp-route-spaceId="@spaceId" asp-route-id="@participant.Id" method="post">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="confirmed" value="true" id="remove-@participant.Id" required />
+                                        <label class="form-check-label" for="remove-@participant.Id">Confirmo a remoção do acesso</label>
+                                    </div>
+                                    <button class="ui-button ui-button-quiet" type="submit">Remover participante</button>
+                                </form>
+                                <form class="catalog-actions" asp-action="Transfer" asp-route-spaceId="@spaceId" asp-route-id="@participant.Id" method="post">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="confirmed" value="true" id="transfer-@participant.Id" required />
+                                        <label class="form-check-label" for="transfer-@participant.Id">Confirmo a transferência e passarei a ser editor</label>
+                                    </div>
+                                    <button class="ui-button ui-button-quiet" type="submit">Transferir propriedade</button>
+                                </form>
+                            </div>
+                        </details>
+                    }
+                </li>
+            }
+        </ul>
+    </section>
+</div>
+@section Scripts {
+    <script src="~/js/invitations.js" asp-append-version="true" defer></script>
+}

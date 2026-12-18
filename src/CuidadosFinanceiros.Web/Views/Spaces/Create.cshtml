@@ -1,0 +1,16 @@
+@model RenameSpaceForm
+@{ ViewData["Title"] = "Novo espaço familiar"; }
+<section class="content-panel">
+    <a class="text-action catalog-back" asp-action="Index">← Meus espaços</a>
+    <h1 class="h2">Novo espaço familiar</h1>
+    <p>Comece com um espaço separado e convide participantes quando quiser.</p>
+    <form asp-action="Create" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+        <div>
+            <label asp-for="Name" class="form-label"></label>
+            <input asp-for="Name" class="form-control" required />
+            <span asp-validation-for="Name" class="text-danger"></span>
+        </div>
+        <div><button type="submit" class="ui-button ui-button-primary">Criar espaço familiar</button></div>
+    </form>
+</section>

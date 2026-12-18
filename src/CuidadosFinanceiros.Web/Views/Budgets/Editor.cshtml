@@ -1,0 +1,42 @@
+@model BudgetEditor
+@{
+    Layout = "_WorkspaceLayout";
+    var editing = Model.Form.Version > 0;
+    var title = editing ? "Editar limite" : "Definir limite";
+    var existing = Model.Data.Items.Select(i => i.CategoryId).ToHashSet();
+    var categoryNames = Model.Data.Categories.ToDictionary(c => c.Id, c => c.Name);
+    ViewData["Title"] = title;
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Budgets);
+}
+<header class="page-intro"><div><h1>@title</h1><p>Orçamentos de @Model.Data.Month.ToString("MM/yyyy")</p></div></header>
+<section class="panel settings-panel catalog-form">
+    <form asp-action="Save" asp-route-spaceId="@Model.Context.Id" method="post" class="form-stack">
+        <partial name="_ValidationErrors" />
+        <input asp-for="Form.Month" type="hidden" /><input asp-for="Form.Version" type="hidden" />
+        <input asp-for="Form.RequestKey" type="hidden" />
+        @if (editing)
+        {
+            <input asp-for="Form.CategoryId" type="hidden" />
+            <p>@(Model.Data.Items.SingleOrDefault(b => b.CategoryId == Model.Form.CategoryId)?.Name)</p>
+        }
+        else
+        {
+            <div><label asp-for="Form.CategoryId" class="form-label"></label>
+                <select asp-for="Form.CategoryId" class="form-select" required="@existing.Contains(null)">
+                    @if (!existing.Contains(null)) { <option value="">Orçamento geral</option> }
+                    else { <option value="" disabled>Selecione uma categoria</option> }
+                    @foreach (var category in Model.Data.Categories.Where(c => !c.Archived && !existing.Contains(c.Id)))
+                    {
+                        <option value="@category.Id">@(category.ParentId is { } parent ? $"{categoryNames[parent]} / {category.Name}" : category.Name)</option>
+                    }
+                </select>
+            </div>
+        }
+        <div><label asp-for="Form.Amount" class="form-label"></label>
+            <input asp-for="Form.Amount" class="form-control" inputmode="decimal" maxlength="30" required /></div>
+        <div class="catalog-actions">
+            <a class="ui-button ui-button-quiet" asp-action="Index" asp-route-spaceId="@Model.Context.Id" asp-route-periodo="@Model.Form.Month">Voltar</a>
+            <button type="submit" class="ui-button ui-button-primary">Salvar limite</button>
+        </div>
+    </form>
+</section>

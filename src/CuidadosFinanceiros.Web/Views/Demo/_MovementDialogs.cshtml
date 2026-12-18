@@ -1,0 +1,44 @@
+@model DemoPage
+<dialog class="ui-dialog" id="new-movement" aria-labelledby="new-movement-title">
+    <div class="dialog-heading">
+        <div><h2 id="new-movement-title">Novo lançamento</h2><p>Exemplo temporário nesta página.</p></div>
+        <button type="button" class="icon-button" data-dialog-close aria-label="Fechar"><partial name="_Icon" model='"close"' /></button>
+    </div>
+    <form class="form-stack" asp-antiforgery="false" data-demo-create data-date="@Model.Date(DateTime.DaysInMonth(2026, Model.Period.Month)).ToString("dd/MM")" method="dialog">
+        <div>
+            <label class="form-label" for="demo-description">Descrição</label>
+            <input id="demo-description" name="description" class="form-control" required maxlength="60" autofocus />
+        </div>
+        <div class="form-pair">
+            <div>
+                <label class="form-label" for="demo-kind">Tipo</label>
+                <select class="form-select" name="kind" id="demo-kind">
+                    <option value="despesa">Despesa</option>
+                    <option value="receita">Receita</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="demo-amount">Valor (R$)</label>
+                <input id="demo-amount" name="amount" class="form-control" type="number" inputmode="decimal" min="0.01" max="999999" step="0.01" required />
+            </div>
+        </div>
+        <p class="form-error" data-demo-form-error role="alert" hidden></p>
+        <div class="dialog-actions">
+            <button type="button" class="ui-button ui-button-quiet" data-dialog-close>Cancelar</button>
+            <button type="submit" class="ui-button ui-button-primary"><span class="loading-indicator" aria-hidden="true" hidden></span><span data-submit-label>Adicionar exemplo</span></button>
+        </div>
+    </form>
+</dialog>
+@if (Model.Section.Key == "movimentacoes")
+{
+    <dialog class="ui-dialog" id="delete-movement" aria-labelledby="delete-movement-title" aria-describedby="delete-movement-text">
+        <div class="dialog-heading">
+            <div><h2 id="delete-movement-title">Excluir lançamento?</h2><p id="delete-movement-text">O exemplo <strong data-delete-name></strong> será removido desta página.</p></div>
+            <button type="button" class="icon-button" data-dialog-close aria-label="Fechar"><partial name="_Icon" model='"close"' /></button>
+        </div>
+        <div class="dialog-actions">
+            <button type="button" class="ui-button ui-button-quiet" data-dialog-close autofocus>Cancelar</button>
+            <button type="button" class="ui-button ui-button-danger" data-demo-confirm-delete>Excluir exemplo</button>
+        </div>
+    </dialog>
+}

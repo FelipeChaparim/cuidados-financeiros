@@ -1,0 +1,49 @@
+@model CategoriesPage
+@{
+    Layout = "_WorkspaceLayout";
+    ViewData["Title"] = "Categorias";
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Categories);
+    var children = Model.Categories.ToLookup(item => item.ParentId);
+}
+<header class="page-intro">
+    <div><h1>Categorias</h1><p>Organize receitas e despesas em categorias e subcategorias.</p></div>
+    @if (Model.Context.CanWrite)
+    {
+        <a class="ui-button ui-button-primary" asp-action="Create" asp-route-spaceId="@Model.Context.Id">
+            <partial name="_Icon" model='"plus"' /> Nova categoria
+        </a>
+    }
+</header>
+<div class="catalog-group-list">
+    @foreach (var type in Enum.GetValues<CategoryKind>())
+    {
+        var roots = children[null].Where(item => item.Kind == type).OrderBy(item => item.Archived).ThenBy(item => item.Name).ToArray();
+        <section class="panel movement-panel" aria-label="@(type == CategoryKind.Income ? "Receitas" : "Despesas")">
+            <header class="panel-heading"><h2>@(type == CategoryKind.Income ? "Receitas" : "Despesas")</h2></header>
+            @if (roots.Length == 0)
+            {
+                <p class="catalog-list-empty">Nenhuma categoria nesta classificação.</p>
+            }
+            else
+            {
+                <ul class="catalog-category-tree">
+                    @foreach (var root in roots)
+                    {
+                        <li>
+                            <partial name="_CategoryRow" model="@(new CategoryRow(Model.Context, root))" />
+                            @if (children.Contains(root.Id))
+                            {
+                                <ul class="catalog-category-children" aria-label="Subcategorias de @root.Name">
+                                    @foreach (var child in children[root.Id].OrderBy(item => item.Archived).ThenBy(item => item.Name))
+                                    {
+                                        <li><partial name="_CategoryRow" model="@(new CategoryRow(Model.Context, child))" /></li>
+                                    }
+                                </ul>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+</div>

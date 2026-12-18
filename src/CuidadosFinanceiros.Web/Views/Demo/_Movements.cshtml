@@ -1,0 +1,34 @@
+@model DemoPage
+<section class="panel movement-panel" aria-label="Lista de movimentações">
+    <form asp-action="Index" asp-route-section="movimentacoes" method="get" class="filter-form" data-filter-form>
+        <input type="hidden" name="periodo" value="@Model.Period.Key" />
+        <div class="filter-search">
+            <label class="form-label" for="movement-search">Buscar</label>
+            <div class="input-icon">
+                <partial name="_Icon" model='"search"' />
+                <input type="search" id="movement-search" class="form-control" name="busca" maxlength="80" value="@Model.Search" placeholder="Descrição, categoria ou conta" />
+            </div>
+        </div>
+        <div>
+            <label class="form-label" for="movement-kind">Tipo</label>
+            <select class="form-select" id="movement-kind" name="tipo">
+                <option value="" selected="@(Model.Kind == "")">Todos</option>
+                <option value="receita" selected="@(Model.Kind == "receita")">Receitas</option>
+                <option value="despesa" selected="@(Model.Kind == "despesa")">Despesas</option>
+            </select>
+        </div>
+        <button class="ui-button ui-button-primary" type="submit">Aplicar filtros</button>
+        @if (Model.Search.Length > 0 || Model.Kind.Length > 0)
+        {
+            <a class="ui-button ui-button-quiet" asp-action="Index" asp-route-section="movimentacoes" asp-route-periodo="@Model.Period.Key">Limpar</a>
+        }
+    </form>
+    <partial name="_MovementTable" model="Model" />
+    @if (Model.Count > 0)
+    {
+        var pages = new PageNavigation("Páginas de movimentações", "movimentações", Model.Page, DemoPage.PageSize, Model.Count,
+            pageNumber => Url.Action("Index", "Demo", new { section = "movimentacoes", periodo = Model.Period.Key,
+                busca = Model.Search, tipo = Model.Kind, pagina = pageNumber }));
+        <partial name="_Pagination" model="pages" />
+    }
+</section>

@@ -1,0 +1,58 @@
+@using Microsoft.AspNetCore.Mvc.Rendering
+@model CategoryFormPage
+@{
+    Layout = "_WorkspaceLayout";
+    var create = Model.Id is null;
+    var title = create ? "Nova categoria" : "Editar categoria";
+    ViewData["Title"] = title;
+    ViewData["Workspace"] = Model.Context.Workspace(WorkspaceNavigation.Categories);
+    var parentOptions = Model.Parents.Select(item => new SelectListItem($"{item.Name} · {FinanceUi.Label(item.Kind)}", item.Id.ToString()));
+}
+<header class="page-intro"><div><h1>@title</h1><p>Para criar uma subcategoria, selecione uma categoria principal da mesma classificação.</p></div></header>
+<section class="panel settings-panel catalog-form">
+    <form asp-action="@(create ? "Create" : "Edit")" asp-route-spaceId="@Model.Context.Id" asp-route-id="@Model.Id" method="post" class="form-stack">
+        <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+        <div>
+            <label asp-for="Form.Name" class="form-label"></label>
+            <input asp-for="Form.Name" class="form-control" required />
+            <span asp-validation-for="Form.Name" class="text-danger"></span>
+        </div>
+        <div class="form-pair">
+            <div>
+                <label asp-for="Form.Kind" class="form-label"></label>
+                <select asp-for="Form.Kind" asp-items="Html.GetEnumSelectList<CategoryKind>()" class="form-select"></select>
+                <span asp-validation-for="Form.Kind" class="text-danger"></span>
+            </div>
+            <div>
+                <label asp-for="Form.ParentId" class="form-label"></label>
+                <select asp-for="Form.ParentId" asp-items="parentOptions" class="form-select"><option value="">Nenhuma</option></select>
+                <span asp-validation-for="Form.ParentId" class="text-danger"></span>
+            </div>
+        </div>
+        <div class="form-pair">
+            <div>
+                <label asp-for="Form.Color" class="form-label"></label>
+                <select asp-for="Form.Color" asp-items="Html.GetEnumSelectList<FinanceColor>()" class="form-select"></select>
+                <span asp-validation-for="Form.Color" class="text-danger"></span>
+            </div>
+            <div>
+                <label asp-for="Form.Icon" class="form-label"></label>
+                <select asp-for="Form.Icon" asp-items="Html.GetEnumSelectList<FinanceIcon>()" class="form-select"></select>
+                <span asp-validation-for="Form.Icon" class="text-danger"></span>
+            </div>
+        </div>
+        <div>
+            <label asp-for="Form.IsEssential" class="form-label"></label>
+            <select asp-for="Form.IsEssential" class="form-select">
+                <option value="">Sem classificação</option>
+                <option value="true">Essencial</option>
+                <option value="false">Não essencial</option>
+            </select>
+            <span asp-validation-for="Form.IsEssential" class="text-danger"></span>
+        </div>
+        <div class="catalog-actions">
+            <a class="ui-button ui-button-quiet" asp-action="Index" asp-route-spaceId="@Model.Context.Id">Cancelar</a>
+            <button class="ui-button ui-button-primary" type="submit">@(create ? "Cadastrar categoria" : "Salvar alterações")</button>
+        </div>
+    </form>
+</section>

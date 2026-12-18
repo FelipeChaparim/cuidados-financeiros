@@ -3,9 +3,11 @@ using System.Security.Cryptography;
 using CuidadosFinanceiros.Domain.Finance;
 using CuidadosFinanceiros.Domain.Spaces;
 using CuidadosFinanceiros.Infrastructure.Finance;
+using CuidadosFinanceiros.Infrastructure.Identity;
 using CuidadosFinanceiros.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace CuidadosFinanceiros.Infrastructure.Spaces;
 
@@ -86,12 +88,34 @@ public sealed class SpaceSharing(ApplicationDbContext database, SpaceAccess acce
             return CatalogResult.Done(inviteId);
         }, token);
 
-    public async Task<CatalogResult> AcceptAsync(Guid actor, string? secret, CancellationToken token)
+    public async Task<CatalogResult> AcceptAsync(Guid actor, string? secret, CancellationToken token, Guid? privateOwner = null)
+    {
+        var recipient = await ConfirmedEmailAsync(actor, token);
+        return await RedeemAsync(secret, recipient, privateOwner, () => Task.FromResult<Guid?>(actor), token);
+    }
+
+    public Task<CatalogResult> RegisterGuestAsync(Guid owner, string secret, string address, string password,
+        UserManager<ApplicationUser> users, CancellationToken token) =>
+        RedeemAsync(secret, normalizer.NormalizeEmail(address), owner, async () =>
+        {
+            var guest = new ApplicationUser { Id = Guid.NewGuid(), Email = address, UserName = address, EmailConfirmed = true };
+            try
+            {
+                return (await users.CreateAsync(guest, password)).Succeeded ? guest.Id : null;
+            }
+            catch (DbUpdateException error) when (error.InnerException is PostgresException
+                { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "EmailIndex" or "UserNameIndex" })
+            {
+                return null;
+            }
+        }, token);
+
+    private async Task<CatalogResult> RedeemAsync(string? secret, string? recipient, Guid? privateOwner,
+        Func<Task<Guid?>> getGuest, CancellationToken token)
     {
         if (secret?.Length != TokenLength || !secret.All(Uri.IsHexDigit))
             return new(CatalogOutcome.Missing);
         var digest = Hash(Convert.FromHexString(secret));
-        var recipient = await ConfirmedEmailAsync(actor, token);
         if (recipient is null) return new(CatalogOutcome.Missing);
         var now = clock.GetUtcNow();
         var spaceId = await database.Invitations.AsNoTracking().Where(i => i.TokenHash == digest &&
@@ -104,10 +128,16 @@ public sealed class SpaceSharing(ApplicationDbContext database, SpaceAccess acce
         if (space is not { Kind: SpaceKind.Family }) return new(CatalogOutcome.Missing);
         var invitation = await database.Invitations.SingleOrDefaultAsync(i => i.SpaceId == space.Id && i.TokenHash == digest, token);
         now = clock.GetUtcNow();
-        recipient = await ConfirmedEmailAsync(actor, token);
         if (invitation is null || !invitation.CanAccept(now) || invitation.Recipient != recipient)
             return new(CatalogOutcome.Missing);
+        if (privateOwner is Guid owner && (invitation.IssuedBy != owner ||
+            !await database.Memberships.AnyAsync(member => member.SpaceId == space.Id && member.IsActive &&
+                member.UserId == owner && member.Role == SpaceRole.Owner, token)))
+            return new(CatalogOutcome.Missing);
 
+        var guest = await getGuest();
+        if (guest is not Guid actor || await ConfirmedEmailAsync(actor, token) != recipient)
+            return new(CatalogOutcome.Missing);
         var membership = await database.Memberships.FindAsync([space.Id, actor], token);
         if (membership?.IsActive == true) return new(CatalogOutcome.Missing);
         if (membership is null)

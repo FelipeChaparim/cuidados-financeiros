@@ -23,6 +23,14 @@ public sealed class InvitationForm
 
 public sealed record SharingPage(SpaceSharingPage Data, InvitationForm Invitation, string? Link);
 
+public sealed class InvitationRegistrationForm : RegisterForm
+{
+    [Required(ErrorMessage = "Informe o código do convite.")]
+    [StringLength(SpaceSharing.TokenLength, MinimumLength = SpaceSharing.TokenLength)]
+    [Display(Name = "Código do convite")]
+    public string Code { get; set; } = "";
+}
+
 public static class SharingUi
 {
     public static string Role(SpaceRole role) => role switch

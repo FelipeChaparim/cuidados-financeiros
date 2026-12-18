@@ -5,10 +5,14 @@ using Microsoft.EntityFrameworkCore;
 namespace CuidadosFinanceiros.Infrastructure.Spaces;
 
 public sealed record SpaceSummary(Guid Id, string Name, SpaceKind Kind, SpaceRole Role, string TimeZone);
+public sealed record FamilyGuestScope(Guid OwnerId);
 public enum SpaceUpdate { Updated, Missing, Forbidden }
 
-public sealed class SpaceAccess(ApplicationDbContext database, TimeProvider clock)
+public sealed class SpaceAccess(ApplicationDbContext database, TimeProvider clock, FamilyGuestScope? guestScope = null)
 {
+    public Task<bool> IsFamilyGuestAsync(Guid userId, CancellationToken token) =>
+        guestScope is null ? Task.FromResult(false) : Summaries(userId).AnyAsync(token);
+
     public Task<List<SpaceSummary>> ListAsync(Guid userId, CancellationToken cancellationToken) =>
         Summaries(userId).ToListAsync(cancellationToken);
 
@@ -62,10 +66,20 @@ public sealed class SpaceAccess(ApplicationDbContext database, TimeProvider cloc
     private IQueryable<FinancialSpace> VisibleSpaces(Guid userId) =>
         database.FinancialSpaces.Where(space => space.Kind == SpaceKind.Family || space.PersonalOwnerId == userId);
 
-    private IQueryable<SpaceSummary> Summaries(Guid userId, Guid? spaceId = null) =>
-        from space in VisibleSpaces(userId).AsNoTracking()
-        join membership in database.Memberships.AsNoTracking() on space.Id equals membership.SpaceId
-        where membership.UserId == userId && membership.IsActive && (spaceId == null || space.Id == spaceId)
-        orderby space.Name, space.Id
-        select new SpaceSummary(space.Id, space.Name, space.Kind, membership.Role, space.TimeZone);
+    private IQueryable<SpaceSummary> Summaries(Guid userId, Guid? spaceId = null)
+    {
+        var visible = from space in VisibleSpaces(userId).AsNoTracking()
+                      join membership in database.Memberships.AsNoTracking() on space.Id equals membership.SpaceId
+                      where membership.UserId == userId && membership.IsActive && (spaceId == null || space.Id == spaceId)
+                      select new { Space = space, membership.Role };
+        if (guestScope is not null && userId != guestScope.OwnerId)
+        {
+            visible = visible.Where(row => row.Space.Kind == SpaceKind.Family &&
+                (row.Role == SpaceRole.Editor || row.Role == SpaceRole.Reader) &&
+                database.Memberships.Any(owner => owner.SpaceId == row.Space.Id && owner.IsActive &&
+                    owner.Role == SpaceRole.Owner && owner.UserId == guestScope.OwnerId));
+        }
+        return visible.OrderBy(row => row.Space.Name).ThenBy(row => row.Space.Id)
+            .Select(row => new SpaceSummary(row.Space.Id, row.Space.Name, row.Space.Kind, row.Role, row.Space.TimeZone));
+    }
 }

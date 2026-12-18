@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace CuidadosFinanceiros.Web.Models;
 
-public sealed class RegisterForm
+public class RegisterForm
 {
     [Display(Name = "E-mail"), Required(ErrorMessage = "Informe o e-mail.")]
     [EmailAddress(ErrorMessage = "Informe um e-mail válido."), StringLength(254, ErrorMessage = "O e-mail pode ter até 254 caracteres.")]

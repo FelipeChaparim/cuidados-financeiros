@@ -45,7 +45,7 @@
         <section class="panel settings-panel">
             <h2>Acesso e atividade</h2>
             <div class="catalog-actions">
-                @if (!AccessMode.Enabled && Model.Space.Kind == SpaceKind.Family)
+                @if ((!AccessMode.Enabled || AccessMode.FamilyInvites) && Model.Space.Kind == SpaceKind.Family)
                 {
                     <a class="ui-button ui-button-quiet" asp-controller="Sharing" asp-action="Index" asp-route-spaceId="@Model.Space.Id">Participantes e convites</a>
                 }

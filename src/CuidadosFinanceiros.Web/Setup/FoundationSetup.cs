@@ -26,8 +26,11 @@ internal static class FoundationSetup
 #endif
         builder.Logging.ClearProviders();
         builder.Logging.AddJsonConsole();
-        var access = PrivateAccess.FromConfiguration(builder.Configuration["PrivateAccess:OwnerId"], !development && !testing);
+        var access = PrivateAccess.FromConfiguration(builder.Configuration["PrivateAccess:OwnerId"], !development && !testing)
+            with { FamilyInvites = builder.Configuration.GetValue<bool>("PrivateAccess:FamilyInvites") };
         services.AddSingleton(access);
+        if (access.OwnerId is Guid owner && access.FamilyInvites)
+            services.AddSingleton(new FamilyGuestScope(owner));
         services.AddSingleton(new DemoAccess(!access.Enabled && (testing ||
             (development && builder.Configuration.GetValue<bool>("EnableDemo")))));
         if (!development && !testing)

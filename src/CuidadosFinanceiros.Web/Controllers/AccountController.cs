@@ -1,6 +1,7 @@
 using System.Text;
 using System.Net.Mail;
 using CuidadosFinanceiros.Infrastructure.Identity;
+using CuidadosFinanceiros.Infrastructure.Spaces;
 using CuidadosFinanceiros.Web.Models;
 using CuidadosFinanceiros.Web.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -96,13 +97,14 @@ public sealed class AccountController(
         View(new LoginForm { ReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null });
 
     [AllowAnonymous, HttpPost("entrar"), EnableRateLimiting("identidade")]
-    public async Task<IActionResult> Login(LoginForm form)
+    public async Task<IActionResult> Login(LoginForm form, [FromServices] SpaceAccess spaces, CancellationToken token)
     {
         if (!ModelState.IsValid)
             return View(form);
 
         var user = await users.FindByNameAsync(form.Email.Trim());
-        var result = user is not null && (!access.Enabled || user.Id == access.OwnerId)
+        var result = user is not null && (!access.Enabled || user.Id == access.OwnerId ||
+            (access.FamilyInvites && await spaces.IsFamilyGuestAsync(user.Id, token)))
             ? await signIn.PasswordSignInAsync(user, form.Password, isPersistent: false, lockoutOnFailure: true)
             : Microsoft.AspNetCore.Identity.SignInResult.Failed;
         if (result.Succeeded)

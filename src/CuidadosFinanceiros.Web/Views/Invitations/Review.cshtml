@@ -1,3 +1,4 @@
+@model InvitationRegistrationForm
 @{
     ViewData["Title"] = "Aceitar convite";
     var unavailable = ViewData["InvitationUnavailable"] is true;
@@ -8,6 +9,42 @@
     {
         <p role="alert">Este convite está indisponível para sua conta. Confira se você entrou com o e-mail confirmado do convite ou solicite um novo link.</p>
         <a class="ui-button ui-button-quiet" asp-controller="Spaces" asp-action="Index">Meus espaços</a>
+    }
+    else if (AccessMode.Enabled && AccessMode.FamilyInvites)
+    {
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <p>Saia da conta atual e reabra o link para aceitar o convite.</p>
+        }
+        else
+        {
+            <p>Use o e-mail informado pelo proprietário. Se já tem uma conta de convidado, use a sua senha atual.</p>
+            <form asp-action="RegisterGuest" class="form-stack" method="post">
+                <partial name="_ValidationErrors" />
+                <div data-invitation-code-field>
+                    <label asp-for="Code" class="form-label"></label>
+                    <input asp-for="Code" class="form-control" autocomplete="off" spellcheck="false" data-invitation-code />
+                    <span asp-validation-for="Code" class="text-danger"></span>
+                    <p class="form-text">Se necessário, copie os caracteres depois de # no link recebido.</p>
+                </div>
+                <div>
+                    <label asp-for="Email" class="form-label"></label>
+                    <input asp-for="Email" class="form-control" autocomplete="username" />
+                    <span asp-validation-for="Email" class="text-danger"></span>
+                </div>
+                <div>
+                    <label asp-for="Password" class="form-label"></label>
+                    <input asp-for="Password" class="form-control" autocomplete="new-password" />
+                    <span asp-validation-for="Password" class="text-danger"></span>
+                </div>
+                <div>
+                    <label asp-for="ConfirmPassword" class="form-label"></label>
+                    <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" />
+                    <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
+                </div>
+                <button type="submit" class="ui-button ui-button-primary">Aceitar convite</button>
+            </form>
+        }
     }
     else if (User.Identity?.IsAuthenticated == true)
     {

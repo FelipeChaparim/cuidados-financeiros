@@ -107,6 +107,7 @@ Antes de publicar, obtenha autorização. Um **Web Service** do Render tem login
 | `PrivateAccess__OwnerId` | UUID confirmado do proprietário na mesma base. |
 | `ASPNETCORE_ENVIRONMENT` e `DOTNET_ENVIRONMENT` | Production em ambas. |
 | `DataProtection__KeyRingPath` | /data/keys em disco persistente gravável pelo usuário app. |
+| `PrivateAccess__FamilyInvites` | Opcional. Use `true` para habilitar convites em espaços familiares do proprietário. |
 
 3. O [Render define RENDER e RENDER_EXTERNAL_HOSTNAME](https://render.com/docs/environment-variables). A aplicação usa o hostname padrão onrender.com como host permitido e origem HTTPS. A [porta HTTP interna](https://render.com/docs/web-services) usa PORT, com padrão 10000. O Render termina TLS. Não configure TrustedProxy, ASPNETCORE_FORWARDEDHEADERS_ENABLED ou certificado PFX nessa modalidade. O modo atual usa apenas o domínio padrão. A limitação por IP pode agrupar clientes do mesmo proxy.
 4. Monte um [disco persistente](https://render.com/docs/disks) em /data/keys e confira as permissões. O banco persiste no Neon independentemente do contêiner. O [plano gratuito](https://render.com/docs/free) não suporta disco persistente e pode suspender o processo por inatividade, interrompendo temporariamente os workers. Prefira serviço sempre ativo para uso contínuo.

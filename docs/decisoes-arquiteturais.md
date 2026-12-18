@@ -111,3 +111,9 @@ As decisões abaixo compõem o plano inicial, registrado em 10/12/2026. Revisõe
 **Decisão.** Manter o mesmo DbContext, provedor Npgsql e histórico EF Core. Resolver DefaultConnection antes de PostgreSql e converter URLs PostgreSQL em memória com VerifyFull. Separar conexão direta de administração da conexão da aplicação. O processo web nunca migra automaticamente. No Render, usar a porta e o nome público atribuídos pela plataforma, TLS na borda e acesso por UUID do proprietário.
 
 **Consequências.** A opção Render Web Service expõe a página de login na internet. A restrição de rede do Tailscale não é herdada. A persistência das chaves da aplicação, o backup do banco remoto e a execução contínua dos workers precisam ser provisionados separadamente. Ver [procedimento do Neon e Render](neon-render.md).
+
+## ADR-015 — Convites familiares no perfil privado
+
+Habilitar por `PrivateAccess__FamilyInvites=true`. O proprietário copia o link e o entrega ao destinatário em particular. A posse do link de uso único e a correspondência do e-mail autorizam o cadastro e o vínculo em uma transação. O fluxo dispensa entrega SMTP e depende de o proprietário enviar o link à pessoa certa.
+
+Conservar o UUID de administração. Convidados acessam apenas espaços familiares desse proprietário nos quais tenham associação ativa como Editor ou Visualizador. O espaço pessoal, o cadastro público, a recuperação pública e a transferência de propriedade permanecem protegidos. Para voltar ao modo individual, remova a variável e publique novamente. A suspensão preserva as associações no banco. Remova o participante para revogar a associação em definitivo. Ver CA-22.

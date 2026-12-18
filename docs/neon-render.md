@@ -57,15 +57,17 @@ Confira sete migrations até SharedFinancialSpaces nesta versão. Em uma atualiz
 
 ### Papel da aplicação
 
-Use um papel SQL sem privilégios administrativos. [Papéis criados no painel Neon podem herdar neon_superuser](https://neon.com/docs/manage/roles). Com psql 18, defina os parâmetros de conexão direta do administrador e digite a senha no prompt. O bloco abaixo cria cf_web e deve ser usado somente se o papel ainda não existir.
+Use um papel SQL sem privilégios administrativos. [Papéis criados no painel Neon podem herdar neon_superuser](https://neon.com/docs/manage/roles). Com psql 18, defina os parâmetros de conexão direta do administrador e digite a senha no prompt. Use o bloco abaixo somente se cf_web ainda não existir. Ele cria uma senha temporária aleatória sem digitar a senha real no editor.
 
 ```text
-CREATE ROLE cf_web LOGIN;
-\password cf_web
+DO $setup$
+BEGIN
+    EXECUTE format('CREATE ROLE cf_web LOGIN PASSWORD %L', gen_random_uuid()::text || gen_random_uuid()::text);
+END $setup$;
 \i ops/Grants.sql
 ```
 
-Inicie psql a partir da raiz, por exemplo com `$env:PGSSLMODE='verify-full'` e `psql -X -W -v ON_ERROR_STOP=1 -h HOST_DIRETO -d BANCO -U MIGRADOR`. Execute Grants.sql como dono dos objetos após cada atualização. Se o papel já existe, verifique privilégios e preserve a credencial. Use cf_web e sua senha na URL de execução. Guarde a senha no cofre. Nunca use a conta de migração no Render.
+Inicie psql a partir da raiz, por exemplo com `$env:PGSSLMODE='verify-full'` e `psql -X -W -v ON_ERROR_STOP=1 -h HOST_DIRETO -d BANCO -U MIGRADOR`. Após criar cf_web, abra Roles no Neon e escolha Reset password apenas para o novo papel cf_web. O Neon gera a senha real. Copie a URL pelo botão Connect. O comando de troca de senha do psql gera um hash que o Neon não aceita. Execute Grants.sql como dono dos objetos após cada atualização. Se o papel já existe, verifique privilégios e preserve a credencial. Guarde a senha no cofre. Nunca use a conta de migração no Render.
 
 ## 4. Rodar localmente
 

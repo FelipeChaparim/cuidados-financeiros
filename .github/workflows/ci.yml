@@ -1,0 +1,71 @@
+name: Integração contínua
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: Compilação e testes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restaurar dependências
+        run: dotnet restore CuidadosFinanceiros.slnx
+
+      - name: Compilar em Release
+        run: dotnet build CuidadosFinanceiros.slnx -c Release --no-restore
+
+      - name: Executar a suíte com PostgreSQL 18
+        shell: bash
+        run: |
+          set -euo pipefail
+          password=$(openssl rand -hex 32)
+          echo "::add-mask::$password"
+          db=$(POSTGRES_PASSWORD="$password" docker run -d --rm -e POSTGRES_PASSWORD \
+            -p 127.0.0.1::5432 postgres:18)
+          trap 'docker rm -fv "$db" >/dev/null' EXIT
+          for i in {1..60}; do
+            if docker exec "$db" pg_isready -q -h 127.0.0.1 -U postgres; then
+              break
+            fi
+            sleep 1
+          done
+          docker exec "$db" pg_isready -h 127.0.0.1 -U postgres
+          port=$(docker port "$db" 5432/tcp | cut -d: -f2)
+          export CUIDADOSFINANCEIROS_TEST_POSTGRES="Host=127.0.0.1;Port=$port;Database=postgres;Username=postgres;Password=$password;SSL Mode=Disable;Timeout=60;Command Timeout=180"
+          # As duas instâncias do teste de cookies precisam ler as mesmas chaves.
+          export DataProtection__KeyRingPath="$RUNNER_TEMP/keys"
+          dotnet test CuidadosFinanceiros.slnx -c Release --no-build \
+            --logger trx --results-directory "$RUNNER_TEMP/results"
+
+      - name: Conferir cobertura da execução
+        shell: python
+        run: |
+          import os
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          passed = 0
+          for report in (Path(os.environ["RUNNER_TEMP"]) / "results").glob("*.trx"):
+              counts = ET.parse(report).find(".//{*}Counters")
+              total = int(counts.attrib["total"])
+              if int(counts.attrib["passed"]) != total:
+                  raise SystemExit(f"Há testes ignorados ou com falha em {report.name}")
+              passed += total
+          if passed < 114:
+              raise SystemExit(f"Apenas {passed} testes passaram. Mínimo esperado de 114.")
+          print(f"{passed} testes passaram, nenhum ignorado.")
